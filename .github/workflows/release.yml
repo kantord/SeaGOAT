@@ -48,7 +48,7 @@ jobs:
             - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
               with:
                   command: release-pr
-                  version: 0.3.174
+                  version: 0.4.3
               env:
                   # Not GITHUB_TOKEN: PRs it opens would not run CI
                   GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
@@ -73,7 +73,7 @@ jobs:
               id: release-plz
               with:
                   command: release
-                  version: 0.3.174
+                  version: 0.4.3
               env:
                   GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
             - id: tag
