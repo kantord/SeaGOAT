@@ -45,7 +45,7 @@ jobs:
                   fetch-depth: 0
                   persist-credentials: false
             - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-            - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+            - uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
               with:
                   command: release-pr
                   version: 0.3.174
@@ -69,7 +69,7 @@ jobs:
                   fetch-depth: 0
                   persist-credentials: false
             - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-            - uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5.148
+            - uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
               id: release-plz
               with:
                   command: release

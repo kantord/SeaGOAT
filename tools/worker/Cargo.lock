@@ -149,7 +149,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -160,7 +160,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -706,7 +706,7 @@ dependencies = [
  "maybe-owned",
  "rustix",
  "rustix-linux-procfs",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
  "winx",
 ]
 
@@ -1413,7 +1413,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1495,7 +1495,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2750,9 +2750,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a2c21dc89f4fae5f8bfe1d30eba356806c477d64b9ef3a61593c88c3173e0da7"
+checksum = "35fbcba20b529e94d1e3d3a54f5fec4061dbedef86755611559b4f5040d20ca2"
 dependencies = [
  "age",
  "astral-tokio-tar",
@@ -2794,7 +2794,7 @@ dependencies = [
  "serde",
  "serde_ignored",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "socket2",
  "tar",
  "tempfile",
@@ -2809,9 +2809,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-agent-client"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6d3d139da62afb7de3d4ef78519eaef7b7591e1dcae2e0a838ab6f3aaf00d4b"
+checksum = "26a7a8cb439381bc0ea3a7c542f2dbb0a1bb6a53cc0e65fc995766982b8a8a1f"
 dependencies = [
  "bytes",
  "ciborium",
@@ -2830,9 +2830,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-control-client"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c95228d6ca927331a8d747e184033e768ce8d446cf9e1aaee636b98d799bad8f"
+checksum = "f27b8e3a86132806623ca99fc87821776f1624ad5cdac19f5a66f5fefbaa9c6d"
 dependencies = [
  "microsandbox-protocol",
  "microsandbox-protocol-client",
@@ -2847,9 +2847,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-db"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "915dd5814a39f85a4bc5fd2da70bc2b62134491ad59f4a8ac4dc98209952ff54"
+checksum = "536e0789689acc91488fad71a76bad5b77860acf1b354c05e127558f00b5c350"
 dependencies = [
  "async-trait",
  "libc",
@@ -2866,9 +2866,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-filesystem"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cdfb28f93473389470ad241f46f61159ede906a4d33582c566bc1391b333fe"
+checksum = "7c04d339bb11a41174dee12bd3aa94a49e3b9501977855e516d2bc0b14ee1864"
 dependencies = [
  "bincode",
  "cap-primitives",
@@ -2881,7 +2881,7 @@ dependencies = [
  "msb_krun_utils",
  "scopeguard",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
@@ -2891,9 +2891,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-image"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7ab04524d73fc01b87115e397721830608359af751ad641ccb0416a2e798f4f8"
+checksum = "c8a72650c5f38efd553c9edabcedf5ee1d612f91cef0cf0e89a9169540c4e815"
 dependencies = [
  "astral-tokio-tar",
  "async-compression",
@@ -2914,7 +2914,7 @@ dependencies = [
  "scopeguard",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tar",
  "thiserror 2.0.21",
  "tokio",
@@ -2924,9 +2924,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-metrics"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cfa66887398f864280237748e90b0cdae5e9dfcf1f6de02928a247d3610adc28"
+checksum = "c88d387cfd5d1a00c32b065ed3814bff658820876211920e8e084ea7f83416bd"
 dependencies = [
  "chrono",
  "libc",
@@ -2936,9 +2936,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-migration"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27d801695d1b4e54ed229230c4c02208c36e41312e2c25c81ddfabbb045ba3c7"
+checksum = "44b17e8d11d8689222b6888f3179fb1cb5447c7067a79dc833a18f03662040ac"
 dependencies = [
  "microsandbox-db",
  "sea-orm-migration",
@@ -2947,9 +2947,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-network"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8275e6d19a327130cdd51f5744e2fb974bcb96981aa51bc71c508c6d4278b34"
+checksum = "956a8294cba57e1d862853d3b7fe009ba13236ed9ce09c58ebe84aaa42ecddb8"
 dependencies = [
  "hex",
  "hickory-proto",
@@ -2960,7 +2960,7 @@ dependencies = [
  "rcgen",
  "rustls",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tracing",
  "x509-parser",
@@ -2969,9 +2969,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-protocol"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f9a872fadfc80325768520a0a1a5d09b6f7a84672f7661639dcc120f4f054ed"
+checksum = "0dd055a743eb10504d41b2c3c914c8e8a406699b7d6d48a908798b279042eac2"
 dependencies = [
  "bytes",
  "chrono",
@@ -2988,9 +2988,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-protocol-client"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1248777b8c052b81d4581e86846653b10cf9112668a4d686defea08575f0475"
+checksum = "bf4ddd63b5d944fda9bda8175facd337961923bd48df4187582efa561e8039b9"
 dependencies = [
  "microsandbox-protocol",
  "serde",
@@ -3001,9 +3001,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-runtime"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5eca86e407ef17730ac43173e93de4c4aaca83738326ff0e33f57683ba92c793"
+checksum = "207c48d90ac69e52312586dd5f7d8fcf46bed27b323ec12301721eecd3c9790b"
 dependencies = [
  "age",
  "base64 0.23.1",
@@ -3026,7 +3026,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -3038,9 +3038,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-types"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aded3565f0b1a84fee1c741789af14864be175637dec0fb0d239b8871d8af4e6"
+checksum = "17ddacb192ed9f6b1d202b4253eaac7ced56009d823c9a65559c555813b951b2"
 dependencies = [
  "chrono",
  "hex",
@@ -3048,7 +3048,7 @@ dependencies = [
  "microsandbox-types-macros",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "typed-path",
@@ -3057,9 +3057,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-types-macros"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "481373fff26cfbedab8ea6b9b7a0212342b653663f31dec200221e938418556c"
+checksum = "5fb51ddaaeaee05eadb56c82ddcefbb410aa06b902751279f528acd43384adc4"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3068,9 +3068,9 @@ dependencies = [
 
 [[package]]
 name = "microsandbox-utils"
-version = "0.8.3"
+version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9b7ff5a5a6bf7c93fa002c039d4f3b3c478a2b4f7e7e634ffb6273076904b42"
+checksum = "0da8c3fb8cb0712cf87d7a41a9506ed29199b02d4b39b17d55ebb37893851c5b"
 dependencies = [
  "dirs",
  "libc",
@@ -3514,7 +3514,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -3889,7 +3889,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4181,7 +4181,7 @@ version = "8.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "walkdir",
 ]
 
@@ -4242,7 +4242,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4311,7 +4311,7 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4594,7 +4594,7 @@ dependencies = [
  "microsandbox",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "terminal_size",
  "tokio",
  "ureq",
@@ -4752,9 +4752,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -4851,7 +4851,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4904,7 +4904,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "smallvec",
  "thiserror 2.0.21",
  "time",
@@ -4944,7 +4944,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "sqlx-core",
  "sqlx-mysql",
  "sqlx-postgres",
@@ -4976,7 +4976,7 @@ dependencies = [
  "rust_decimal",
  "serde",
  "sha1",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "sqlx-core",
  "thiserror 2.0.21",
  "time",
@@ -5012,7 +5012,7 @@ dependencies = [
  "rust_decimal",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "smallvec",
  "sqlx-core",
  "stringprep",
@@ -5219,7 +5219,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5229,7 +5229,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "230a1b821ccbd75b185820a1f1ff7b14d21da1e442e22c0863ea5f08771a8874"
 dependencies = [
  "rustix",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5943,7 +5943,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
