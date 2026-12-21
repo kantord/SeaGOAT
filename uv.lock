@@ -888,11 +888,11 @@ wheels = [
 
 [[package]]
 name = "deepmerge"
-version = "3.0.1"
+version = "4.0.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/38/6e/5cb3548b4d3112fea529375e55e6f3cdc52b8054e3a66f203b1f888ba885/deepmerge-3.0.1.tar.gz", hash = "sha256:35b39a4cb92cf328d6eca61cbbf65f68a37c2ceb3085f0f853cbb2e52a59fc23", size = 22328, upload-time = "2026-09-01T14:09:44.383Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/64/94/acf80bc1cbe186855567e286b62e3e813089aafac3921ffd16e07f70a443/deepmerge-4.0.1.tar.gz", hash = "sha256:202ddf31db72511b14999f3a80e2067c410ee56a32a2030316a9fe529b6d7438", size = 25904, upload-time = "2026-11-27T22:19:07.032Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/20/91/600003aaad107e27553fbc9cbfc57e96fa37e0223d2ef9d7d3a0e8d8d070/deepmerge-3.0.1-py3-none-any.whl", hash = "sha256:35c96f6a68fcf90719a5b31d9f8042ecef6c00fb56836660d33455d0f5cfda65", size = 14909, upload-time = "2026-09-01T14:09:43.364Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/e4/692e0366d5987fec62c796facca4817fdf78be30a31fefed7f9439b71179/deepmerge-4.0.1-py3-none-any.whl", hash = "sha256:6da2dd853cc51abb3968436b22bc0e9e72783c563e8116157822f81a50092b00", size = 18537, upload-time = "2026-11-27T22:19:06.017Z" },
 ]
 
 [[package]]
@@ -3988,7 +3988,7 @@ requires-dist = [
     { name = "chardet", specifier = ">=7.7,<8" },
     { name = "chromadb", specifier = ">=1.0.0,<2" },
     { name = "click", specifier = ">=8.2.0,<9" },
-    { name = "deepmerge", specifier = ">=3.0.1,<4" },
+    { name = "deepmerge", specifier = ">=4.0.1,<5" },
     { name = "filelock", specifier = ">=4.2.4,<5" },
     { name = "flask", specifier = ">=3.0.0,<4" },
     { name = "jsonschema", specifier = ">=4.19.1,<5" },
