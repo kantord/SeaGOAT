@@ -125,7 +125,7 @@ generative:
 | Provider | Default model | API key env var | Base URL |
 |----------|--------------|-----------------|----------|
 | `ollama` (default) | `deepseek-r1:8b` | — | local |
-| `openai` | `gpt-4o-mini` | `OPENAI_API_KEY` | `https://api.openai.com/v1` |
+| `openai` | `gpt-6-luna` | `OPENAI_API_KEY` | `https://api.openai.com/v1` |
 | `minimax` | `MiniMax-M2.5` | `MINIMAX_API_KEY` | `https://api.minimax.io/v1` |
 
 If no provider is configured, SeaGOAT uses Ollama. API keys are read from the
