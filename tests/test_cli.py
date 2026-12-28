@@ -584,6 +584,42 @@ def test_status_request_with_remote_server_sends_no_repo_path(
     assert "repoPath" not in mocked_status_request.call_args.kwargs["json"]
 
 
+@pytest.mark.parametrize(
+    ("remote", "paths", "expected_stdout", "warns"),
+    [
+        (True, ["kept.txt", "absent.txt"], "kept.txt:1:0:hit\n", True),
+        (True, ["absent.txt", "missing.txt"], "", True),
+        (True, ["kept.txt"], "kept.txt:1:0:hit\n", False),
+        (True, [], "", False),
+        (False, ["absent.txt"], "", False),
+    ],
+)
+def test_missing_remote_results_warn_on_stderr(
+    remote, paths, expected_stdout, warns, tmp_path, mocker
+):
+    (tmp_path / "kept.txt").write_text("hit\n", encoding="utf-8")
+    mocker.patch(
+        "seagoat.cli.get_config_values",
+        return_value={"client": {"host": "http://example.test" if remote else None}},
+    )
+    if not remote:
+        mocker.patch("seagoat.cli.git_root", return_value=str(tmp_path))
+        mock_running_instance(mocker)
+    block = {"lines": [{"line": 1, "lineText": "hit"}], "lineTypeCount": {"result": 1}}
+    mocker.patch(
+        "seagoat.cli.query_server",
+        return_value=[{"path": path, "blocks": [block]} for path in paths],
+    )
+
+    mocker.patch("seagoat.cli.display_accuracy_warning")
+    mocker.patch("seagoat.cli.warn_if_update_available")
+    result = CliRunner().invoke(seagoat, ["hit", str(tmp_path), "--vimgrep"])
+
+    assert result.exit_code == 0
+    assert result.stdout == expected_stdout
+    assert result.stderr.count("missing from your local checkout") == int(warns)
+
+
 @pytest.mark.usefixtures("mock_accuracy_warning", "bat_available")
 def test_connecting_to_remote_server(
     repo,
