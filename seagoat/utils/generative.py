@@ -1,3 +1,5 @@
+import re
+
 from seagoat.utils.cli_display import iterate_result_blocks
 from seagoat.utils.llm_provider import stream_chat
 
@@ -59,9 +61,12 @@ def enhance_results(query, results, spinner, config=None):
 
     response_text = _strip_thinking_tags(full_raw_response)
 
-    new_results = []
-    for result in results:
-        if result["path"] in response_text:
-            new_results.append(result)
+    paths = {r["path"] for r in results if r["path"] and r["path"] in response_text}
+    if not paths:
+        return []
 
-    return new_results
+    # Consume each mention once: src/main.py must not also select main.py.
+    # Longest first handles paths that start at the same position, e.g. a.py/a.pyi.
+    pattern = "|".join(re.escape(path) for path in sorted(paths, key=len, reverse=True))
+    mentioned = set(re.findall(pattern, response_text))
+    return [r for r in results if r["path"] in mentioned]
