@@ -134,7 +134,7 @@ def test_realistic_engine_uses_cached_embedding_function(realistic_engine):
         embeddings.embedding_resource_key(realistic_engine.config),
         embeddings.INDEX_ROLE,
     )
-    embedding_function = embeddings._EMBEDDING_FUNCTIONS[index_key]
+    embedding_function = embeddings._EMBEDDERS[index_key]._function
 
-    assert not isinstance(embedding_function, embeddings.MiniLMEmbeddingFunction)
+    assert not isinstance(embedding_function, embeddings.FastEmbedEmbeddingFunction)
     assert isinstance(embedding_function, CachedEmbeddingFunction)

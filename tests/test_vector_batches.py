@@ -10,7 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from seagoat.embeddings import INDEX_ROLE, QUERY_ROLE, EmbeddingError
+from seagoat.embeddings import INDEX_ROLE, QUERY_ROLE, Embedder, EmbeddingError
 from seagoat.repository import Repository
 from seagoat.sources import vectors
 from seagoat.vector_store import Chunk, VectorStore
@@ -30,8 +30,8 @@ def _initialize(tmp_path, index_function, query_function=None):
     }
     with patch.object(
         vectors,
-        "get_embedding_function",
-        side_effect=lambda config, role: functions[role],
+        "get_embedder",
+        side_effect=lambda config, role: Embedder(functions[role]),
     ):
         return vectors.initialize(Repository(str(tmp_path)))
 

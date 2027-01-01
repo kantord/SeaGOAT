@@ -238,7 +238,9 @@ def _rename_deprecated_chroma_section(parsed_config: dict, config_file) -> None:
     if old_section is None:
         return
     server = parsed_config["server"]
-    server["vectorSearch"] = {**old_section, **server.get("vectorSearch", {})}
+    server["vectorSearch"] = always_merger.merge(
+        old_section, server.get("vectorSearch", {})
+    )
     config_file = Path(config_file)
     if config_file in _warned_deprecated_chroma_files:
         return

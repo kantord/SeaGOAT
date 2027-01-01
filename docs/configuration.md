@@ -130,8 +130,11 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
     * `name`: Name of the embedding function to use:
       * `DefaultEmbeddingFunction`: the all-MiniLM-L6-v2 model, run on your
           computer
-      * `ONNXMiniLM_L6_V2`: the same model. Takes `preferred_providers`, a
-          list of ONNX Runtime execution providers.
+      * `FastEmbedEmbeddingFunction`: any [text embedding model that FastEmbed
+          supports](https://qdrant.github.io/fastembed/examples/Supported_Models/),
+          run on your computer. Takes `model_name` and `providers`, a list of
+          ONNX Runtime execution providers. Using a GPU needs a version of
+          ONNX Runtime with support for it, such as `onnxruntime-gpu`.
       * `OllamaEmbeddingFunction`: a model served by Ollama. Takes `url`,
           `model_name` (default: `all-minilm:l6-v2`) and `timeout` (in seconds).
           Download the model first, for example with
@@ -142,7 +145,9 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
           install `chromadb` next to SeaGOAT.
     * `arguments`: Arguments to pass to the embedding function.
 
-    Changing the model embeds your code again.
+    Changing the model embeds your code again. Models that run on your computer
+    are downloaded from Hugging Face once, to the `models` folder in SeaGOAT's
+    cache folder or to `FASTEMBED_CACHE_PATH` if you set it.
   * `maxVectorDistance`: Maximum vector distance for results
     (default: 1.5, range: 0.1-10.0)
   * `maxChunksToFetch`: Maximum chunks to fetch from vector database
@@ -150,15 +155,16 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
   * `nResultsMultiplier`: Multiplier for over-fetching results
     (default: 2, range: 1.0-10.0)
 
-  If you wanted to use the `ONNXMiniLM_L6_V2` embedding model with TensorRT:
+  For example, to use another model with CUDA:
 
   ```yaml
   server:
     vectorSearch:
       embeddingFunction:
-        name: "ONNXMiniLM_L6_V2"
+        name: "FastEmbedEmbeddingFunction"
         arguments:
-          preferred_providers: ["TensorrtExecutionProvider"]
+          model_name: "BAAI/bge-small-en-v1.5"
+          providers: ["CUDAExecutionProvider"]
       maxVectorDistance: 1.2
       maxChunksToFetch: 150
       nResultsMultiplier: 2.5

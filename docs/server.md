@@ -71,24 +71,32 @@ warning, because the port is global-only.
 
 ### Vector search changes in 2.0
 
-SeaGOAT no longer uses ChromaDB. With the default embedding function, the
-first start copies the vectors of each existing index, so your code is not
-embedded again.
+SeaGOAT no longer uses ChromaDB. The first start of 2.0 downloads the embedding
+model again (about 90 MB) and indexes every repository again, which can take
+hours for a big one. You can already search while that runs, but the results
+are less complete.
 
 * **Configuration**: rename `server.chroma` to `server.vectorSearch`. The old
   name still works, with a warning.
-* **Embedding functions**: only `DefaultEmbeddingFunction`,
-  `ONNXMiniLM_L6_V2` and `OllamaEmbeddingFunction` are built in. To keep using
-  another one from ChromaDB, install `chromadb` next to SeaGOAT and put
-  `chromadb.utils.embedding_functions:` in front of its name. Indexes made
-  with any function other than the first two are built again.
+* **Embedding functions**: `DefaultEmbeddingFunction` and
+  `OllamaEmbeddingFunction` are built in, and the new
+  `FastEmbedEmbeddingFunction` runs any text model that FastEmbed supports. It
+  replaces `ONNXMiniLM_L6_V2`: use its `providers` argument instead of
+  `preferred_providers`. To keep using another function from ChromaDB, install
+  `chromadb` next to SeaGOAT and put `chromadb.utils.embedding_functions:` in
+  front of its name.
 * **Ollama**: the default model is now `all-minilm:l6-v2`, from Ollama's own
   library, instead of Chroma's copy of it. If you don't set `model_name`, run
   `ollama pull all-minilm:l6-v2` before you start SeaGOAT.
+* **`maxVectorDistance`**: every model now uses the scale that the default
+  model already had, from 0 (same meaning) to 4 (opposite). If you set it for
+  `ONNXMiniLM_L6_V2` or Ollama, double your value.
 * **`server-info`**: `cacheLocation.chroma` is now `cacheLocation.vectors`.
-* **Disk space**: the old index stays in the cache folder that `server-info`
-  shows, in case you go back to 1.x. Otherwise, you can delete
-  `chroma.sqlite3` and the folders next to it.
+* **Disk space**: each model and index format has its own `vectors-*.sqlite3`
+  file in the cache folder that `server-info` shows, and files that are no
+  longer used stay there. You can delete those, and what ChromaDB left behind:
+  `chroma.sqlite3` and the folders next to it, and `~/.cache/chroma` if no
+  other program uses ChromaDB.
 
 ## Developing with SeaGOAT-server
 

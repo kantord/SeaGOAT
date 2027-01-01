@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from seagoat.cache import Cache
-from seagoat.sources.vectors import INDEX_FILE_NAME
 from seagoat.vector_store import Chunk
 
 
@@ -50,7 +49,8 @@ class SwitchableEmbeddingFunction(DeterministicEmbeddingFunction):
 
 def _connect(repo_path):
     folder = Cache("vectors", Path(repo_path), {}).get_cache_folder()
-    return closing(sqlite3.connect(folder / INDEX_FILE_NAME, isolation_level=None))
+    (path,) = folder.glob("vectors-*.sqlite3")
+    return closing(sqlite3.connect(path, isolation_level=None))
 
 
 def stored_chunks(repo_path) -> dict[str, Chunk]:

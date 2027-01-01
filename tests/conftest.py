@@ -28,15 +28,19 @@ EMBEDDING_MISSES_LOG_DIR = SESSION_TEMP_DIR / "embedding-misses"
 os.environ["SEAGOAT_EMBEDDING_CACHE_LOG"] = str(EMBEDDING_MISSES_LOG_DIR)
 EMBEDDING_MISSES_LOG_DIR.mkdir(parents=True, exist_ok=True)
 
+# Keep the downloaded embedding model between sessions
+os.environ.setdefault(
+    "FASTEMBED_CACHE_PATH", str(Path.home() / ".cache" / "seagoat-test-models")
+)
+
 # Guard the test suite's processes against the outside world.
 
 # Network: allow only localhost plus the embedding model download host. Nothing
 # listens on 127.0.0.1:9, so requests/httpx fail fast, in-process and in every
-# subprocess. The ONNX model host must stay reachable: on a fresh machine or CI
-# SeaGOAT downloads the model from
-# https://chroma-onnx-models.s3.amazonaws.com/... into ~/.cache/chroma.
+# subprocess. Hugging Face must stay reachable: on a fresh machine or CI the
+# embedding model is downloaded from there.
 _proxy = "http://127.0.0.1:9"
-_no_proxy = "localhost,127.0.0.1,::1,chroma-onnx-models.s3.amazonaws.com"
+_no_proxy = "localhost,127.0.0.1,::1,huggingface.co,.huggingface.co,.hf.co"
 for _proxy_var in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
     os.environ[_proxy_var] = _proxy
 for _no_proxy_var in ("NO_PROXY", "no_proxy"):
@@ -655,11 +659,11 @@ def pytest_addoption(parser):
 
 
 def pytest_sessionstart(session):
-    # Download the ONNX model once, before any test starts. Otherwise the
+    # Download the model once, before any test starts. Otherwise the
     # first download counts towards the timeout of whichever test needs it.
-    from seagoat.embeddings import MiniLMEmbeddingFunction
+    from seagoat.embeddings import FastEmbedEmbeddingFunction
 
-    MiniLMEmbeddingFunction.ensure_downloaded()
+    _ = FastEmbedEmbeddingFunction()._model
 
 
 def _collect_embedding_misses() -> dict:

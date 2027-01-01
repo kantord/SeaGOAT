@@ -1,25 +1,29 @@
 """The semantic search source: finds chunks whose meaning is close to the query."""
 
-from functools import partial
+import hashlib
 from pathlib import Path
 from types import SimpleNamespace
 
 from seagoat.cache import Cache
-from seagoat.chroma_import import import_rows
 from seagoat.embeddings import (
     INDEX_ROLE,
     QUERY_ROLE,
-    embed,
-    get_embedding_function,
-    get_embedding_lock,
-    index_identity,
+    get_embedder,
 )
 from seagoat.repository import Repository
 from seagoat.result import Result
 from seagoat.utils.config import get_config_values
 from seagoat.vector_store import Chunk, Match, VectorStore
 
-INDEX_FILE_NAME = "vectors.sqlite3"
+# Increase this when what is stored changes. Every format and model has its own
+# file, so no code has to convert an index or empty one made by another model.
+_INDEX_FORMAT = 1
+
+
+def index_file_name(identity: str) -> str:
+    digest = hashlib.sha256(f"{_INDEX_FORMAT}:{identity}".encode()).hexdigest()
+    return f"vectors-{digest[:16]}.sqlite3"
+
 
 # The probe embedded by probe_embedding(); its value is discarded, only the
 # fact that embedding works matters.
@@ -65,24 +69,9 @@ def initialize(repository: Repository):
     config = get_config_values(Path(repository.path))
     cache_folder = Cache("vectors", Path(repository.path), {}).get_cache_folder()
 
-    embed_for_index = partial(
-        embed,
-        index_function := get_embedding_function(config, INDEX_ROLE),
-        get_embedding_lock(config, INDEX_ROLE),
-    )
-    embed_for_query = partial(
-        embed,
-        get_embedding_function(config, QUERY_ROLE),
-        get_embedding_lock(config, QUERY_ROLE),
-    )
-    identity = index_identity(config, index_function)
-    default_space = getattr(index_function, "default_space", None)
-    store = VectorStore(
-        cache_folder / INDEX_FILE_NAME,
-        identity,
-        space=default_space() if default_space is not None else "l2",
-        import_rows=partial(import_rows, cache_folder, identity),
-    )
+    index_embedder = get_embedder(config, INDEX_ROLE)
+    query_embedder = get_embedder(config, QUERY_ROLE)
+    store = VectorStore(cache_folder / index_file_name(index_embedder.identity))
 
     def write_batch(ids, documents, metadatas):
         """Embed and store a self-contained batch.
@@ -96,7 +85,7 @@ def initialize(repository: Repository):
         ]
         if not chunks:
             return
-        vectors = embed_for_index(documents)
+        vectors = index_embedder.embed(documents)
         # Storage errors are not wrapped in EmbeddingError: the indexing
         # worker must be able to tell embedding problems from storage
         # problems to pick the right recovery strategy.
@@ -117,7 +106,8 @@ def initialize(repository: Repository):
             int((limit + 1) * search_config["nResultsMultiplier"]),
             search_config["maxChunksToFetch"],
         )
-        matches = store.search(embed_for_query([query_text])[0], n_results)
+        (query_vector,) = query_embedder.embed([query_text])
+        matches = store.search(query_vector, n_results)
         return format_results(query_text, query_snapshot.repository, matches, config)
 
     def fetch(query_text: str, limit: int):
@@ -127,7 +117,7 @@ def initialize(repository: Repository):
         )
 
     def probe_embedding():
-        embed_for_index([_PROBE_TEXT])
+        index_embedder.embed([_PROBE_TEXT])
 
     return {
         "fetch": fetch,

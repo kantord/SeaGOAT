@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from seagoat.embeddings import MiniLMEmbeddingFunction
+from seagoat.embeddings import FastEmbedEmbeddingFunction
 
 _CACHE_FILE = Path(__file__).parent / "embedding_cache.npz"
 _MODEL_NAME = "all-MiniLM-L6-v2"
@@ -28,7 +28,7 @@ class CachedEmbeddingFunction:
     """Embedding function that serves vectors from a file-based cache.
 
     On a miss it computes the vector with a single lazily created
-    ``MiniLMEmbeddingFunction()`` instance (reused for every miss) and logs the
+    ``FastEmbedEmbeddingFunction()`` instance (reused for every miss) and logs the
     miss to the directory named by the ``SEAGOAT_EMBEDDING_CACHE_LOG``
     environment variable, so a later run with ``--update-embedding-cache``
     can persist it.
@@ -55,7 +55,7 @@ class CachedEmbeddingFunction:
 
     def _get_model(self) -> Callable[[list[str]], np.ndarray | list[np.ndarray]]:
         if self._model is None:
-            self._model = MiniLMEmbeddingFunction()
+            self._model = FastEmbedEmbeddingFunction()
         return self._model
 
     @staticmethod

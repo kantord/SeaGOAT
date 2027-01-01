@@ -17,6 +17,7 @@ from unittest.mock import patch
 import pytest
 
 from seagoat.cache import Cache
+from seagoat.embeddings import Embedder
 from seagoat.engine import Engine
 from seagoat.gitfile import GitFile
 from seagoat.queue import task_queue
@@ -41,7 +42,7 @@ from tests.fixtures.vector_index import (
 
 def _make_engine(repo_path, embedding_function=None):
     ef = embedding_function or DeterministicEmbeddingFunction()
-    with patch.object(vectors, "get_embedding_function", return_value=ef):
+    with patch.object(vectors, "get_embedder", return_value=Embedder(ef)):
         engine = Engine(repo_path)
     return engine, ef
 
@@ -63,9 +64,8 @@ def _index_all(engine):
 
 def _plant_rows(repo_path, count, embedding_function, prefix="ghost"):
     """Directly insert foreign rows into the same stored index."""
-    with patch.object(
-        vectors, "get_embedding_function", return_value=embedding_function
-    ):
+    embedder = Embedder(embedding_function)
+    with patch.object(vectors, "get_embedder", return_value=embedder):
         sources = vectors.initialize(Repository(repo_path))
     chunks = [
         make_chunk(

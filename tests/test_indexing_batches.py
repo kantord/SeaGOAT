@@ -20,7 +20,7 @@ from unittest.mock import patch
 import pytest
 
 from seagoat.cache import Cache
-from seagoat.embeddings import EmbeddingError
+from seagoat.embeddings import Embedder, EmbeddingError
 from seagoat.engine import Engine
 from seagoat.queue import task_queue as task_queue_module
 from seagoat.queue.base_queue import HIGH_PRIORITY
@@ -47,9 +47,8 @@ class _PoisonEmbeddingFunction(DeterministicEmbeddingFunction):
 
 
 def _make_engine(repo_path, embedding_function):
-    with patch.object(
-        vectors, "get_embedding_function", return_value=embedding_function
-    ):
+    embedder = Embedder(embedding_function)
+    with patch.object(vectors, "get_embedder", return_value=embedder):
         return Engine(repo_path)
 
 

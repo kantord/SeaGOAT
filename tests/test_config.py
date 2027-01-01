@@ -222,11 +222,18 @@ def test_old_chroma_section_still_works_with_a_warning(
     create_config_file(
         {
             "server": {
-                "chroma": {"batchSize": 7, "maxVectorDistance": 1.1},
-                "vectorSearch": {"maxVectorDistance": 1.2},
+                "chroma": {
+                    "batchSize": 7,
+                    "maxVectorDistance": 1.1,
+                    "embeddingFunction": {"name": "OllamaEmbeddingFunction"},
+                },
+                "vectorSearch": {
+                    "maxVectorDistance": 1.2,
+                    "embeddingFunction": {"arguments": {"model_name": "m"}},
+                },
             }
         },
-        global_config=False,
+        global_config=True,
     )
 
     config = get_config_values(Path(repo.working_dir))
@@ -234,6 +241,10 @@ def test_old_chroma_section_still_works_with_a_warning(
     assert "chroma" not in config["server"]
     assert config["server"]["vectorSearch"]["batchSize"] == 7
     assert config["server"]["vectorSearch"]["maxVectorDistance"] == 1.2
+    assert config["server"]["vectorSearch"]["embeddingFunction"] == {
+        "name": "OllamaEmbeddingFunction",
+        "arguments": {"model_name": "m"},
+    }
     assert "rename it to 'server.vectorSearch'" in caplog.text
 
 

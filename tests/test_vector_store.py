@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from seagoat import vector_store
-from seagoat.vector_store import Chunk, IndexReplaced, VectorStore
+from seagoat.vector_store import Chunk, VectorStore
 
 
 def _chunks(*ids):
@@ -17,8 +17,8 @@ def _paths(store, query, limit=10):
 def open_store(tmp_path):
     stores = []
 
-    def _open(identity="model", **kwargs):
-        stores.append(VectorStore(tmp_path / "index.sqlite3", identity, **kwargs))
+    def _open():
+        stores.append(VectorStore(tmp_path / "index.sqlite3"))
         return stores[-1]
 
     yield _open
@@ -30,19 +30,13 @@ def _random_vectors(count, seed=0):
     return np.random.default_rng(seed).normal(size=(count, 8)).astype(np.float32)
 
 
-@pytest.mark.parametrize("space", ["l2", "cosine"])
-def test_search_returns_the_exact_closest_chunks(open_store, space):
+def test_search_returns_the_exact_closest_chunks(open_store):
     vectors = _random_vectors(500)
     query = _random_vectors(1, seed=1)[0]
-    store = open_store(space=space)
+    store = open_store()
     store.upsert(_chunks(*map(str, range(500))), vectors)
 
-    if space == "l2":
-        expected = ((vectors - query) ** 2).sum(axis=1)
-    else:
-        expected = 1 - vectors @ query / (
-            np.linalg.norm(vectors, axis=1) * np.linalg.norm(query)
-        )
+    expected = ((vectors - query) ** 2).sum(axis=1)
     closest = np.argsort(expected)[:20]
     matches = store.search(query, 20)
 
@@ -64,7 +58,7 @@ def test_equal_distances_do_not_depend_on_insertion_order(tmp_path):
     ids = [f"{index:03}" for index in range(100)]
     vector = _random_vectors(1)[0]
     for name, order in (("one", ids), ("two", ids[::-1])):
-        store = VectorStore(tmp_path / name, "model")
+        store = VectorStore(tmp_path / name)
         store.upsert(_chunks(*order), np.stack([vector] * 100))
         assert _paths(store, vector, 7) == ids[:7]
         store.close()
@@ -82,7 +76,6 @@ def test_memory_stays_equal_to_the_stored_index(open_store):
         else:
             store.upsert(_chunks(*ids), _random_vectors(15, seed=step))
         in_memory = store.search(query, 25)
-        assert store._loaded
         assert in_memory == open_store().search(query, 25)
 
 
@@ -123,23 +116,6 @@ def test_ids_are_looked_up_beyond_one_statement(open_store):
     assert store.all_ids() == {"0"}
 
 
-def test_changing_the_model_empties_the_index(open_store):
-    old = open_store("old")
-    old.upsert(_chunks("a"), np.ones((1, 2)))
-    assert open_store("old").all_ids() == {"a"}
-
-    new = open_store("new")
-    assert new.all_ids() == set()
-
-    # A server that still runs with the old model must not mix its vectors in
-    with pytest.raises(IndexReplaced):
-        old.upsert(_chunks("b"), np.ones((1, 2)))
-    with pytest.raises(IndexReplaced):
-        old.search(np.ones(2), 5)
-    new.upsert(_chunks("c"), np.ones((1, 3)))
-    assert _paths(new, np.ones(3)) == ["c"]
-
-
 def test_rejects_vectors_of_another_dimension(open_store):
     store = open_store()
     store.upsert(_chunks("a"), np.ones((1, 2)))
@@ -147,17 +123,3 @@ def test_rejects_vectors_of_another_dimension(open_store):
         store.upsert(_chunks("b"), np.ones((1, 3)))
     assert store.all_ids() == {"a"}
     assert _paths(store, np.ones(2)) == ["a"]
-
-
-def test_imports_rows_only_when_the_index_is_new(open_store):
-    imports = []
-
-    def import_rows():
-        imports.append(1)
-        return [(_chunks("old")[0], np.ones(2))]
-
-    store = open_store(import_rows=import_rows)
-    assert _paths(store, np.ones(2)) == ["old"]
-    store.delete(["old"])
-    assert open_store(import_rows=import_rows).all_ids() == set()
-    assert imports == [1]
