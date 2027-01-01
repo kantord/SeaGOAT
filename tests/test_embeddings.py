@@ -89,10 +89,18 @@ class _Custom:
         self.greeting = greeting
 
 
-def test_imports_embedding_function_from_module_and_class():
+def test_custom_class_still_works_with_one_deprecation_warning(caplog):
     function = get_embedder(_config(f"{__name__}:_Custom", greeting="hi"))._function
     assert isinstance(function, _Custom)
     assert function.greeting == "hi"
+    get_embedder(_config(f"{__name__}:_Custom", greeting="hi"), QUERY_ROLE)
+    assert caplog.text.count("deprecated") == 1
+
+
+def test_built_in_functions_are_not_deprecated(caplog):
+    get_embedder(_config())
+    get_embedder(_config("FastEmbedEmbeddingFunction", model_name="m"))
+    assert caplog.text == ""
 
 
 def test_unknown_function_explains_how_to_keep_using_chromadb():

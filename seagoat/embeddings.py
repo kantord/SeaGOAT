@@ -10,6 +10,7 @@ arguments embeds the code again.
 import hashlib
 import importlib
 import json
+import logging
 import os
 import threading
 from functools import cached_property
@@ -18,6 +19,8 @@ from typing import Any
 import numpy as np
 
 from seagoat.utils.paths import get_cache_dir
+
+logger = logging.getLogger(__name__)
 
 # "index" is for batch writes and probes, "query" for search texts
 INDEX_ROLE = "index"
@@ -118,6 +121,14 @@ def _build_embedding_function(name: str, arguments: dict, role: str) -> Any:
     if name == "OllamaEmbeddingFunction":
         return OllamaEmbeddingFunction(**arguments)
     if ":" in name:
+        # Every project that indexes also queries, so one role is enough
+        if role == INDEX_ROLE:
+            logger.warning(
+                "The embedding function %r is a custom Python class. These are "
+                "deprecated and will stop working in a future major version: use "
+                "FastEmbedEmbeddingFunction or OllamaEmbeddingFunction instead.",
+                name,
+            )
         module_path, class_name = name.split(":", 1)
         return getattr(importlib.import_module(module_path), class_name)(**arguments)
     raise ValueError(
