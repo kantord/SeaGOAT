@@ -136,3 +136,24 @@ def test_enhance_results_defaults_config_to_empty_dict(mocker):
 
     call_args = stream_chat.call_args
     assert call_args[0][0] == {}
+
+
+def test_nested_path_does_not_select_its_basename(mocker):
+    mock_stream_chat(mocker, "Look at `src/main.py:17`.")
+    results = [make_result("main.py"), make_result("src/main.py")]
+
+    assert enhance_results("find main", results, mocker.MagicMock()) == [results[1]]
+
+
+def test_longer_literal_path_wins_at_the_same_position(mocker):
+    mock_stream_chat(mocker, "See `test data/[a].pyi`.")
+    results = [make_result("test data/[a].py"), make_result("test data/[a].pyi")]
+
+    assert enhance_results("find stub", results, mocker.MagicMock()) == [results[1]]
+
+
+def test_separate_mentions_keep_both_paths_in_search_order(mocker):
+    mock_stream_chat(mocker, "See `src/main.py`, then `main.py`.")
+    results = [make_result("main.py"), make_result("src/main.py")]
+
+    assert enhance_results("find main", results, mocker.MagicMock()) == results
