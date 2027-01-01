@@ -1,6 +1,7 @@
 """The semantic search source: finds chunks whose meaning is close to the query."""
 
 import hashlib
+import math
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,7 +18,7 @@ from seagoat.vector_store import Chunk, Match, VectorStore
 
 # Increase this when what is stored changes. Every format and model has its own
 # file, so no code has to convert an index or empty one made by another model.
-_INDEX_FORMAT = 1
+_INDEX_FORMAT = 2
 
 
 def index_file_name(identity: str) -> str:
@@ -34,20 +35,27 @@ def chunk_metadata(chunk) -> dict:
     """What is stored for one chunk, next to its ID and vector."""
     return {
         "path": chunk.path,
-        "line": chunk.codeline,
+        "first_line": chunk.first_line,
+        "last_line": chunk.last_line,
         "git_object_id": chunk.object_id,
     }
 
 
-def format_results(query_text: str, snapshot, matches: list[Match], config):
+def format_results(
+    query_text: str, snapshot, matches: list[Match], config, max_lines: float = math.inf
+):
     """Turn matches (closest first) into results, using only the given
     repository snapshot: a match is current only if its file is, in the
-    snapshot's HEAD, exactly the object it was indexed from."""
+    snapshot's HEAD, exactly the object it was indexed from.
+
+    Chunks are added while there are fewer than ``max_lines`` result lines; the
+    last one is added in full."""
+    line_count = 0
     files = {}
     max_vector_distance = config["server"]["vectorSearch"]["maxVectorDistance"]
 
     for match in matches:
-        if match.distance > max_vector_distance:
+        if match.distance > max_vector_distance or line_count >= max_lines:
             break
 
         # Files that are not part of the snapshot (deleted from the working
@@ -60,7 +68,9 @@ def format_results(query_text: str, snapshot, matches: list[Match], config):
 
         if match.path not in files:
             files[match.path] = Result(query_text, snapshot.get_file(match.path))
-        files[match.path].add_vector_line(match.line, match.distance)
+        for line in range(match.first_line, match.last_line + 1):
+            files[match.path].add_vector_line(line, match.distance)
+            line_count += 1
 
     return list(files.values())
 
@@ -102,13 +112,14 @@ def initialize(repository: Repository):
     def fetch_in_snapshot(query_text: str, limit: int, query_snapshot):
         # Slightly overfetch results as it will sorted using a different score later
         search_config = config["server"]["vectorSearch"]
-        n_results = min(
-            int((limit + 1) * search_config["nResultsMultiplier"]),
-            search_config["maxChunksToFetch"],
-        )
+        max_lines = int((limit + 1) * search_config["nResultsMultiplier"])
+        # Every chunk has at least one line, so more chunks are never needed
+        max_chunks = min(max_lines, search_config["maxChunksToFetch"])
         (query_vector,) = query_embedder.embed([query_text])
-        matches = store.search(query_vector, n_results)
-        return format_results(query_text, query_snapshot.repository, matches, config)
+        matches = store.search(query_vector, max_chunks)
+        return format_results(
+            query_text, query_snapshot.repository, matches, config, max_lines
+        )
 
     def fetch(query_text: str, limit: int):
         # Standalone use: read the repository's currently published snapshot

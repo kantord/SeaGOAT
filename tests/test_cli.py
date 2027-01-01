@@ -12,6 +12,8 @@ from seagoat import __version__
 from seagoat.cli import ExitCode, query_server, seagoat, warn_if_update_available
 from seagoat.utils.cli_display import is_bat_installed
 from seagoat.utils.server import Instance
+from seagoat.utils.wait import wait_for
+from tests.fixtures.indexing import fully_analyzed
 
 
 def status_payload(accuracy: int = 100) -> dict:
@@ -189,8 +191,12 @@ def test_forwards_limit_clue_to_server(max_length, get_request_args_from_cli_cal
     assert request_args["json"]["limitClue"] == max_length
 
 
-@pytest.mark.usefixtures("server", "mock_accuracy_warning")
-def test_integration_test_without_color(snapshot, repo, mocker, runner, temporary_cd):
+@pytest.mark.usefixtures("mock_accuracy_warning")
+def test_integration_test_without_color(
+    server, snapshot, repo, mocker, runner, temporary_cd
+):
+    # Vector matches add results, so the query must not race indexing
+    wait_for(lambda: fully_analyzed(server, repo), timeout=10, period=0.1)
     mocker.patch("os.isatty", return_value=True)
     query = "JavaScript"
     with temporary_cd(repo.working_dir):
@@ -200,8 +206,12 @@ def test_integration_test_without_color(snapshot, repo, mocker, runner, temporar
     assert result.exit_code == 0
 
 
-@pytest.mark.usefixtures("server", "mock_accuracy_warning")
-def test_integration_test_vimgrep_mode(snapshot, repo, mocker, runner, temporary_cd):
+@pytest.mark.usefixtures("mock_accuracy_warning")
+def test_integration_test_vimgrep_mode(
+    server, snapshot, repo, mocker, runner, temporary_cd
+):
+    # Vector matches add results, so the query must not race indexing
+    wait_for(lambda: fully_analyzed(server, repo), timeout=10, period=0.1)
     mocker.patch("os.isatty", return_value=True)
     query = "JavaScript"
     with temporary_cd(repo.working_dir):
@@ -642,6 +652,8 @@ def test_connecting_to_remote_server(
     This test also tests that results are correctly displayed with bat
     """
 
+    # Vector matches add results, so the query must not race indexing
+    wait_for(lambda: fully_analyzed(server, repo), timeout=10, period=0.1)
     create_config_file({"client": {"host": server}}, global_config=True)
     mocker.patch("os.isatty", return_value=True)
     query = "JavaScript"
@@ -679,7 +691,7 @@ def test_connecting_to_remote_server(
         for call in bat_calls
     ] == snapshot
 
-    assert len(bat_calls) == 2
+    assert len(bat_calls) == 3
 
 
 def test_server_does_not_exist_error(runner_with_error, mocker, repo):

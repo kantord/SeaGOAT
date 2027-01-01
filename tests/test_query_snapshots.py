@@ -331,15 +331,36 @@ def test_stale_vectors_are_filtered_against_the_query_snapshot(repo):
     snapshot = repository.scan()
     current_id = snapshot.object_ids["file2.py"]
     matches = [
-        Match("file2.py", 1, current_id, 0.1),
-        Match("file2.py", 1, "0" * 40, 0.2),
-        Match("gone.py", 1, current_id, 0.3),
+        Match("file2.py", 1, 1, current_id, 0.1),
+        Match("file2.py", 1, 1, "0" * 40, 0.2),
+        Match("gone.py", 1, 2, current_id, 0.3),
     ]
     config = {"server": {"vectorSearch": {"maxVectorDistance": 1.0}}}
 
     results = list(vectors.format_results("query", snapshot, matches, config))
 
     assert [(r.gitfile.path, sorted(r.lines)) for r in results] == [("file2.py", [1])]
+
+
+def test_vector_results_stop_once_they_have_enough_lines(repo):
+    repo.add_file_change_commit("long.txt", "text\n" * 30, "Add long file")
+    snapshot = Repository(repo.working_dir).scan()
+    object_id = snapshot.object_ids["long.txt"]
+    matches = [
+        Match("long.txt", first, first + 5, object_id, distance)
+        for first, distance in ((21, 0.1), (1, 0.2), (11, 0.3))
+    ]
+    config = {"server": {"vectorSearch": {"maxVectorDistance": 1.0}}}
+
+    def lines(max_lines):
+        (result,) = vectors.format_results(
+            "query", snapshot, matches, config, max_lines
+        )
+        return sorted(result.lines)
+
+    assert lines(6) == [*range(21, 27)]
+    # The chunk that reaches the limit is never cut off
+    assert lines(7) == [*range(1, 7), *range(21, 27)]
 
 
 def test_ripgrep_standalone_fetch_releases_replaced_indexes(repo):

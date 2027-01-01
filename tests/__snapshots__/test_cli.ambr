@@ -3,6 +3,7 @@
   list([
     'bat normalized_repo_path/file4.js --file-name file4.js --paging never --line-range 1:1',
     'bat normalized_repo_path/file4.md --file-name file4.md --paging never --line-range 1:1',
+    'bat normalized_repo_path/file1.md --file-name file1.md --paging never --line-range 1:3',
   ])
 # ---
 # name: test_integration_test_no_results
@@ -12,6 +13,9 @@
   '''
   file4.js:1:0:// This is a second updated example JavaScript file
   file4.md:1:0:// This is a second updated example JavaScript file
+  file1.md:1:0:# Markdown file
+  file1.md:2:0:This is an example Markdown file. Updated. 
+  file1.md:3:0:HTML is for markup, but it's complicated. Markdown is simpler.
   
   '''
 # ---
@@ -19,6 +23,9 @@
   '''
   file4.js:1:// This is a second updated example JavaScript file
   file4.md:1:// This is a second updated example JavaScript file
+  file1.md:1:# Markdown file
+  file1.md:2:This is an example Markdown file. Updated. 
+  file1.md:3:HTML is for markup, but it's complicated. Markdown is simpler.
   
   '''
 # ---

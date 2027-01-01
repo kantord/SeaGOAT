@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS chunks (
     row INTEGER PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
     path TEXT NOT NULL,
-    line INTEGER NOT NULL,
+    first_line INTEGER NOT NULL,
+    last_line INTEGER NOT NULL,
     git_object_id TEXT NOT NULL,
     vector BLOB NOT NULL
 )
@@ -35,13 +36,15 @@ _VECTOR_TYPE = np.dtype("<f4")
 class Chunk(NamedTuple):
     id: str
     path: str
-    line: int
+    first_line: int
+    last_line: int
     git_object_id: str
 
 
 class Match(NamedTuple):
     path: str
-    line: int
+    first_line: int
+    last_line: int
     git_object_id: str
     distance: float
 
@@ -131,8 +134,9 @@ class VectorStore:
         with self._transaction():
             self._check_dimension(len(rows[0][1]))
             self._db.executemany(
-                "INSERT OR REPLACE INTO chunks (id, path, line, git_object_id, vector) "
-                "VALUES (?, ?, ?, ?, ?)",
+                "INSERT OR REPLACE INTO chunks "
+                "(id, path, first_line, last_line, git_object_id, vector) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     (*chunk, np.asarray(vector, _VECTOR_TYPE).tobytes())
                     for chunk, vector in rows
@@ -190,15 +194,17 @@ class VectorStore:
             )
             for page in _pages(list(distances)):
                 query_rows = (
-                    "SELECT row, id, path, line, git_object_id FROM chunks "  # noqa: S608
-                    f"WHERE row IN ({_placeholders(page)})"
+                    "SELECT row, id, path, first_line, last_line, git_object_id "  # noqa: S608
+                    f"FROM chunks WHERE row IN ({_placeholders(page)})"
                 )
                 for row, *details in self._db.execute(query_rows, page):
                     found.append((distances[row], *details))
         # Equally distant chunks are ordered by their ID
         return [
-            Match(path, line, git_object_id, distance)
-            for distance, _, path, line, git_object_id in sorted(found)[:limit]
+            Match(path, first_line, last_line, git_object_id, distance)
+            for distance, _, path, first_line, last_line, git_object_id in sorted(
+                found
+            )[:limit]
         ]
 
     def _check_dimension(self, dimension: int) -> None:

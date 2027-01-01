@@ -42,15 +42,15 @@ def test_cache_batch_stores_partial_batch_immediately_with_metadata(tmp_path):
     source["cache_batch"](
         [
             make_chunk("id-1", "apple pie"),
-            make_chunk("id-2", "banana bread", codeline=42, path="dir/notes.txt"),
-            make_chunk("id-3", "cherry cake", codeline=7, object_id="obj-3"),
+            make_chunk("id-2", "banana bread", lines=(42, 50), path="dir/notes.txt"),
+            make_chunk("id-3", "cherry cake", lines=(7, 7), object_id="obj-3"),
         ]
     )
 
     assert stored_chunks(tmp_path) == {
-        "id-1": Chunk("id-1", "recipes.txt", 3, "deadbeef"),
-        "id-2": Chunk("id-2", "dir/notes.txt", 42, "deadbeef"),
-        "id-3": Chunk("id-3", "recipes.txt", 7, "obj-3"),
+        "id-1": Chunk("id-1", "recipes.txt", 3, 3, "deadbeef"),
+        "id-2": Chunk("id-2", "dir/notes.txt", 42, 50, "deadbeef"),
+        "id-3": Chunk("id-3", "recipes.txt", 7, 7, "obj-3"),
     }
 
 

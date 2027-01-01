@@ -14,7 +14,7 @@
               'resultTypes': list([
                 'result',
               ]),
-              'score': 1.4445,
+              'score': 1.3205,
             }),
             dict({
               'line': 2,

@@ -145,16 +145,8 @@ async def test_includes_all_matching_lines_from_line(repo):
     results = await seagoat.query(my_query)
 
     assert results[0].gitfile.path == "devices.txt"
-    assert set(results[0].get_lines()) == {
-        1,
-        2,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-    }
+    # The first 12 lines are one chunk, and the rest of the file has no words
+    assert set(results[0].get_lines()) == set(range(1, 13))
 
 
 @pytest.mark.asyncio
@@ -184,9 +176,10 @@ async def test_exact_matches_have_higher_score(repo):
     results = await seagoat.query(my_query)
 
     assert results[0].gitfile.path == "devices.txt"
-    # Line 12 is blank: it used to match "12" only through the line number
-    # stored in the ripgrep cache
-    assert set(results[0].get_lines()) == {4, 6, 7, 8}
+    lines = results[0].lines
+    best_line = min(lines.values(), key=lambda line: line.get_score())
+    assert best_line.line == 7
+    assert best_line.get_score() < lines[8].get_score()
 
 
 @pytest.mark.asyncio

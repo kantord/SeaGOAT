@@ -30,6 +30,7 @@ from seagoat.utils.wait import wait_for
 from tests.conftest import _server_command
 from tests.fixtures.config import NOT_A_NUMBER, write_invalid_config
 from tests.fixtures.git import make_git_repo
+from tests.fixtures.indexing import fully_analyzed
 
 
 def server_cli(*args: str, check: bool = False) -> subprocess.CompletedProcess:
@@ -84,22 +85,6 @@ def normalize_version(data):
     deep_copy_of_data["version"] = "0.0.0-test"
 
     return deep_copy_of_data
-
-
-def fully_analyzed(server, repo) -> bool:
-    stats = requests.post(
-        f"{server}/status",
-        json={"repoPath": repo.working_dir},
-        timeout=HTTP_TIMEOUT_SECONDS,
-    ).json()["stats"]
-    # Before indexing starts nothing is unanalyzed yet either, so also
-    # require that something was analyzed
-    chunks = stats["chunks"]
-    return (
-        chunks["analyzed"] > 0
-        and chunks["unanalyzed"] == 0
-        and stats["queue"]["size"] == 0
-    )
 
 
 def test_query_codebase(server, snapshot, repo):

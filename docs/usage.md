@@ -101,7 +101,7 @@ of context before each matching result.
     Context lines are lines that are added because they are adjacent to a
     result line.
 
-    That being said, because lines are grouped into chunks of 3,
+    That being said, because lines are grouped into chunks of up to 12,
     results based on vector embeddings might already contain lines that might
     not be strictly related to the query.
 
@@ -126,7 +126,7 @@ seagoat "myQuery" --context-below=5
     Context lines are lines that are added because they are adjacent to a
     result line.
 
-    That being said, because lines are grouped into chunks of 3,
+    That being said, because lines are grouped into chunks of up to 12,
     results based on vector embeddings might already contain lines that might
     not be strictly related to the query.
 
@@ -148,7 +148,7 @@ seagoat "myQuery" --context=5
     Context lines are lines that are added because they are adjacent to a
     result line.
 
-    That being said, because lines are grouped into chunks of 3,
+    That being said, because lines are grouped into chunks of up to 12,
     results based on vector embeddings might already contain lines that might
     not be strictly related to the query.
 

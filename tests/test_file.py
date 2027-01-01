@@ -26,38 +26,39 @@ def test_file_metadata_has_the_path_but_not_the_commit_messages(repo_folder):
     assert my_file.get_metadata() == "###\n    Filename: hello.md\n"
 
 
-def test_ignores_almost_empty_lines_in_chunks(repo):
+def test_chunks_start_where_the_code_has_a_natural_break(repo):
     repo.add_file_change_commit(
         file_name="example.py",
-        contents="""#this is a Python file
-
-# xd
-
-class FooBar:
+        contents="""import os
 
 
-def __init__(self):
-        pass""",
+def first():
+    a = 1
+    b = 2
+
+    c = 3
+    return a + b + c
+
+
+def second():
+    a = 1
+
+    return a
+""",
         commit_message=".",
     )
+    repository = Repository(repo.working_dir)
+    repository.analyze_files()
 
-    my_repositoy = Repository(repo.working_dir)
-    my_repositoy.analyze_files()
-    my_file = my_repositoy.get_file("example.py")
+    chunks = repository.get_file("example.py").get_chunks()
 
-    assert {item.codeline for item in my_file.get_chunks()} == {1, 5, 8, 9}
-    line5 = next(item for item in my_file.get_chunks() if item.codeline == 5)
-    found_lines = line5.chunk.split("###")[0].splitlines()
-    assert found_lines == [
-        "#this is a Python file",
-        "",
-        "# xd",
-        "",
-        "class FooBar:",
-        "",
-        "",
-        "def __init__(self):",
+    assert [(chunk.first_line, chunk.last_line) for chunk in chunks] == [
+        (1, 9),
+        (12, 15),
     ]
+    assert chunks[1].chunk == (
+        "def second():\n    a = 1\n\n    return a###\n    Filename: example.py\n"
+    )
 
 
 def test_file_lines_are_read_once_per_git_object(repo, mocker):

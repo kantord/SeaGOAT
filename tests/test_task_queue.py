@@ -344,7 +344,12 @@ def test_scheduling_failure_leaves_repo_hash_unrecorded(mocker):
     engine.repository.get_status_hash.return_value = "same-state"
     engine.plan_indexing.return_value = [
         SimpleNamespace(
-            chunk_id="chunk-1", chunk="text", path="a.py", codeline=1, object_id="o"
+            chunk_id="chunk-1",
+            chunk="text",
+            path="a.py",
+            first_line=1,
+            last_line=1,
+            object_id="o",
         ),
     ]
     queue, context = _queue_without_worker(engine)

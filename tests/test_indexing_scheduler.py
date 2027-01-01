@@ -616,7 +616,8 @@ def test_prune_never_overlaps_outstanding_writes_and_runs_after_the_last_ack():
             chunk_id=f"c{n}",
             chunk="t",
             path="f",
-            codeline=n,
+            first_line=n,
+            last_line=n,
             object_id="o",
             file_rank=0,
         )

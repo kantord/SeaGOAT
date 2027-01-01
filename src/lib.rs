@@ -5,17 +5,18 @@ mod isalnum_table;
 
 use pyo3::prelude::*;
 
-/// Split a file into chunks: one per line that has relevant data, with up to
-/// five lines of context on each side.
+/// Split a file into chunks of a few lines each, cut where the code has a
+/// natural break. Chunks with no relevant data are left out.
 ///
-/// Returns `(codeline, chunk, chunk_id)` tuples, where `codeline` is 1-based.
+/// Returns `(first_line, last_line, chunk, chunk_id)` tuples, where lines are
+/// 1-based and the last one is part of the chunk.
 #[pyfunction]
 fn get_chunks(
     path: &str,
     object_id: &str,
     lines: Vec<String>,
     metadata: &str,
-) -> Vec<(usize, String, String)> {
+) -> Vec<(usize, usize, String, String)> {
     chunks::get_chunks(path, object_id, &lines, metadata)
 }
 
