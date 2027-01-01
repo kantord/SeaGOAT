@@ -73,12 +73,16 @@ class Projects:
         self._queue_factory = queue_factory
         self._resolve = resolve
         self._projects: dict[str, Project] = {}
-        self._lock = threading.Lock()
+        # Projects whose queue is still shutting down, guarded by the lock
+        self._removing: set[str] = set()
+        self._lock = threading.Condition()
 
     def get(self, repo_path) -> Project:
         root = self._resolve(repo_path)
         key = normalize_repo_path(root)
         with self._lock:
+            # Never run two queues for one repository's index
+            self._lock.wait_for(lambda: key not in self._removing)
             project = self._projects.get(key)
             if project is None:
                 config = get_config_values(Path(key))
@@ -105,12 +109,19 @@ class Projects:
         """
         key = normalize_repo_path(repo_path)
         with self._lock:
+            self._lock.wait_for(lambda: key not in self._removing)
             project = self._projects.pop(key, None)
-        if project is None:
-            return False
-        shutdown = getattr(project.queue, "shutdown", None)
-        if shutdown is not None:
-            shutdown()
+            if project is None:
+                return False
+            self._removing.add(key)
+        try:
+            shutdown = getattr(project.queue, "shutdown", None)
+            if shutdown is not None:
+                shutdown()
+        finally:
+            with self._lock:
+                self._removing.discard(key)
+                self._lock.notify_all()
         return True
 
     def repo_paths(self) -> list[str]:

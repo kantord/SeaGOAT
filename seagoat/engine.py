@@ -159,12 +159,20 @@ class Engine:
             current.release()
 
     def close(self) -> None:
-        """Release the published snapshot's resources (once readers finish)"""
+        """Release the published snapshot (once readers finish) and the sources.
+
+        The engine cannot be used afterwards. Only call this when no query or
+        write is running.
+        """
         # A rebuild that is still running would publish after this
         with self._build_lock, self._snapshot_lock:
             retired, self._snapshot = self._snapshot, None
         if retired is not None:
             retired.release()
+        for source in self._all_sources():
+            close_source = source.get("close")
+            if close_source is not None:
+                close_source()
 
     def analyze_codebase(self, minimum_chunks_to_analyze=None):
         """Synchronous compatibility wrapper around the batch pipeline.
