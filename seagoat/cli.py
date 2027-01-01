@@ -265,7 +265,11 @@ def seagoat(
         )
 
         results = rewrite_full_paths_to_use_local_path(local_repo_path, results)
+        received_count = len(results)
         results = remove_results_from_unavailable_files(results)
+        missing_remote_files = (
+            repo_path_for_server is None and len(results) < received_count
+        )
         if reverse or generative:
             results = reversed(results)
 
@@ -276,6 +280,12 @@ def seagoat(
             results = enhance_results(query, results, spinner, config)
 
         spinner.ok("✔")
+        if missing_remote_files:
+            click.echo(
+                "Warning: Some results were hidden because files are missing from your local checkout. "
+                "Check that your checkout matches the repository the remote server indexed.",
+                err=True,
+            )
         color_enabled = os.isatty(0) and not no_color and not vimgrep
 
         display_results(results, max_results, color_enabled, vimgrep)
