@@ -1,8 +1,7 @@
+import json
 import logging
 import math
 import time
-
-import orjson
 
 from seagoat import __version__
 from seagoat.engine import RepositoryChanged
@@ -286,14 +285,15 @@ class TaskQueue(BaseQueue):
         )
         formatted_results = [result.to_json() for result in results]
 
-        serialized_results = orjson.dumps(
+        serialized_results = json.dumps(
             {
                 "results": formatted_results,
                 "version": __version__,
-            }
+            },
+            separators=(",", ":"),
         )
 
-        return serialized_results
+        return serialized_results.encode()
 
     def handle_get_stats(self, context):
         engine = context["seagoat_engine"]

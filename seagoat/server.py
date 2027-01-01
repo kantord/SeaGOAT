@@ -6,7 +6,6 @@ from collections import OrderedDict
 from pathlib import Path
 
 import click
-import orjson
 import requests
 from flask import Flask, jsonify, request
 from waitress.server import create_server
@@ -154,7 +153,7 @@ def create_app(projects, host):
             context_below=0,
             limit_clue=limit_clue,
         )
-        parsed_results = orjson.loads(result)
+        parsed_results = json.loads(result)
         files_dict = OrderedDict()
 
         for result_item in parsed_results["results"]:

@@ -1,8 +1,7 @@
+import json
 import os
 import tempfile
 from pathlib import Path
-
-import orjson
 
 
 def get_json_file_contents(file_path: Path):
@@ -11,7 +10,7 @@ def get_json_file_contents(file_path: Path):
         if not file_content:
             return None
 
-        return orjson.loads(file_content)
+        return json.loads(file_content)
 
 
 def write_to_json_file(file_path: Path, data) -> None:
@@ -23,7 +22,7 @@ def write_to_json_file(file_path: Path, data) -> None:
     )
     try:
         with os.fdopen(fd, "wb") as file:
-            file.write(orjson.dumps(data))
+            file.write(json.dumps(data).encode())
         os.replace(temp_path, file_path)
     finally:
         Path(temp_path).unlink(missing_ok=True)
