@@ -81,6 +81,17 @@ def test_enhance_results_strips_thinking_tags(mocker):
     assert filtered[0]["path"] == "main.py"
 
 
+def test_enhance_results_excludes_file_named_only_in_thinking_block(mocker):
+    mock_stream_chat(mocker, "<think>main.py</think>", "utils.py")
+    spinner = mocker.MagicMock()
+
+    results = [make_result("main.py"), make_result("utils.py")]
+
+    filtered = enhance_results("find utils", results, spinner, {})
+
+    assert [result["path"] for result in filtered] == ["utils.py"]
+
+
 def test_enhance_results_returns_empty_when_no_match(mocker):
     mock_stream_chat(mocker, "No relevant files found")
     spinner = mocker.MagicMock()
@@ -106,6 +117,7 @@ def test_enhance_results_returns_all_when_all_match(mocker):
 def test_enhance_results_updates_spinner_text(mocker):
     mock_stream_chat(mocker, "chunk1", "chunk2")
     spinner = mocker.MagicMock()
+    spinner.text = "initial"
 
     results = [make_result("main.py")]
     enhance_results("query", results, spinner, {})
@@ -116,7 +128,6 @@ def test_enhance_results_updates_spinner_text(mocker):
 def test_enhance_results_passes_config_to_stream_chat(mocker):
     stream_chat = mock_stream_chat(mocker, "main.py")
     spinner = mocker.MagicMock()
-
     config = {"generative": {"provider": "minimax", "apiKey": "test"}}
     results = [make_result("main.py")]
 
