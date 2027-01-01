@@ -44,7 +44,7 @@ jobs:
                   fi
 
             - name: Install Rust
-              uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+              uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
 
             - name: Install uv
               uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -66,7 +66,7 @@ jobs:
                   uv run pytest . -vvs --timeout=300 --cov seagoat --cov-branch --cov-report=xml
 
             - name: Upload coverage reports to Codecov
-              uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+              uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
               # Once is enough; and a Codecov outage must not fail the tests
               if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
               continue-on-error: true
