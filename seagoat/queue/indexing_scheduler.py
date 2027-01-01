@@ -13,7 +13,7 @@ Resource keys
     state is owned per resource key, so projects that share a model back off
     together and are probed once, while projects with different models are
     independent. Storage failures belong to the project's own vector
-    collection and pause only that project.
+    index and pause only that project.
 
 Scheduling policy
     Among eligible work the batch with the lowest ``(rank, seq)`` runs next:

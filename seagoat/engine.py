@@ -253,11 +253,11 @@ class Engine:
         current_ids = {chunk.chunk_id for chunk in current_chunks}
         indexed_ids = self._query_indexed_ids(current_ids)
 
-        # Enumerate every stored row (bounded pages), then snapshot the stale
+        # Enumerate every stored row, then snapshot the stale
         # candidates in a stable list so deletions never skip rows.
         # An empty current plan never authorizes deletion, including a valid
         # empty/unborn repository. Read failures propagate rather than becoming
-        # a successful empty collection.
+        # a successful empty index.
         stale_candidates = (
             self._all_indexed_ids() - current_ids if current_ids else set()
         )
@@ -307,7 +307,7 @@ class Engine:
         if not chunks:
             return
 
-        self._add_batch_to_collection(chunks)
+        self._add_batch_to_index(chunks)
 
         # Bookkeeping is in-memory only, and only after storage succeeded.
         self.complete_batch({chunk.chunk_id for chunk in chunks})
@@ -364,7 +364,7 @@ class Engine:
         return len(self._stale_candidates)
 
     def prune_stale(self, limit=1000):
-        """Delete up to ``limit`` stale index rows, in bounded pages.
+        """Delete up to ``limit`` stale index rows.
 
         Safe cleanup for direct synchronous callers too. Deletion only runs
         against a still-valid completed plan; any repository change or
@@ -399,13 +399,13 @@ class Engine:
                 delete_ids(list(ids))
 
     def _all_indexed_ids(self) -> set[str]:
-        """Enumerate every stored row ID across sync sources (bounded pages)."""
+        """Enumerate every stored row ID across sync sources."""
         all_ids: set[str] = set()
         for source in self._fetchers["sync"]:
             all_ids.update(source["all_ids"]())
         return all_ids
 
-    def _add_batch_to_collection(self, chunks):
+    def _add_batch_to_index(self, chunks):
         for source in chain(*self._fetchers.values()):
             cache_batch = source.get("cache_batch")
             if cache_batch is not None:

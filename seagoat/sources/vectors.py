@@ -129,10 +129,6 @@ def initialize(repository: Repository):
     def probe_embedding():
         embed_for_index([_PROBE_TEXT])
 
-    def cache_repo():
-        # The index does not need any repo cache action
-        pass
-
     return {
         "fetch": fetch,
         "fetch_in_snapshot": fetch_in_snapshot,
@@ -142,6 +138,5 @@ def initialize(repository: Repository):
         "indexed_ids": store.existing_ids,
         "all_ids": store.all_ids,
         "delete_ids": store.delete,
-        "cache_repo": cache_repo,
         "close": store.close,
     }

@@ -133,7 +133,9 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
       * `ONNXMiniLM_L6_V2`: the same model. Takes `preferred_providers`, a
           list of ONNX Runtime execution providers.
       * `OllamaEmbeddingFunction`: a model served by Ollama. Takes `url`,
-          `model_name` and `timeout` (in seconds).
+          `model_name` (default: `all-minilm:l6-v2`) and `timeout` (in seconds).
+          Download the model first, for example with
+          `ollama pull all-minilm:l6-v2`.
       * `module.path:ClassName`: any installed class whose instances take a
           list of texts and return one vector per text. For example,
           `chromadb.utils.embedding_functions:OpenAIEmbeddingFunction` if you

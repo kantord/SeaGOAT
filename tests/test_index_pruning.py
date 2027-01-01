@@ -62,7 +62,7 @@ def _index_all(engine):
 
 
 def _plant_rows(repo_path, count, embedding_function, prefix="ghost"):
-    """Directly insert foreign rows into the same persistent collection."""
+    """Directly insert foreign rows into the same stored index."""
     with patch.object(
         vectors, "get_embedding_function", return_value=embedding_function
     ):
@@ -336,11 +336,11 @@ def test_failed_new_plan_revokes_prior_prune_authorization(repo, sabotage):
 
 
 # ---------------------------------------------------------------------------
-# (4) multi-page enumeration/deletion beyond 1000 rows
+# (4) multi-page deletion beyond 1000 rows
 # ---------------------------------------------------------------------------
 
 
-def test_multi_page_enumeration_and_prune_drains_all_pages(repo):
+def test_prune_drains_all_pages(repo):
     engine, ef = _make_engine(repo.working_dir)
     _index_all(engine)
     current_ids = stored_ids(repo.working_dir)

@@ -82,6 +82,9 @@ embedded again.
   another one from ChromaDB, install `chromadb` next to SeaGOAT and put
   `chromadb.utils.embedding_functions:` in front of its name. Indexes made
   with any function other than the first two are built again.
+* **Ollama**: the default model is now `all-minilm:l6-v2`, from Ollama's own
+  library, instead of Chroma's copy of it. If you don't set `model_name`, run
+  `ollama pull all-minilm:l6-v2` before you start SeaGOAT.
 * **`server-info`**: `cacheLocation.chroma` is now `cacheLocation.vectors`.
 * **Disk space**: the old index stays in the cache folder that `server-info`
   shows, in case you go back to 1.x. Otherwise, you can delete

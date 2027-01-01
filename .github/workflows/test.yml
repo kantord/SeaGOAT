@@ -52,13 +52,11 @@ jobs:
             - name: Install dependencies on macOS
               if: runner.os == 'macOS'
               run: |
-                  export HNSWLIB_NO_NATIVE=1
                   arch -x86_64 uv sync --locked
 
             - name: Install dependencies on other OS
               if: runner.os != 'macOS'
               run: |
-                  export HNSWLIB_NO_NATIVE=1
                   uv sync --locked
 
             - name: Run pytest

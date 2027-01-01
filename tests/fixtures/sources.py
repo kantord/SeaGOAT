@@ -89,9 +89,6 @@ def mock_sources_context(
         for chunk_id in list(ids):
             store.pop(chunk_id, None)
 
-    def cache_chunk(chunk):
-        cache_batch([chunk])
-
     with (
         patch.object(ripgrep, "initialize") as mock_ripgrep,
         patch.object(vectors, "initialize") as mock_vectors,
@@ -99,14 +96,11 @@ def mock_sources_context(
         mock_ripgrep.return_value = {
             "fetch": create_mock_query(repo, ripgrep_lines),
             "cache_batch": reset_store,
-            "cache_repo": reset_store,
         }
         vector_source = {
             "fetch": create_mock_query(repo, vector_lines, Result.add_vector_line),
             "cache_batch": cache_batch,
             "write_batch": write_batch,
-            "cache_chunk": cache_chunk,
-            "cache_repo": reset_store,
             "probe_embedding": probe_embedding,
             "indexed_ids": indexed_ids,
             "all_ids": all_ids,

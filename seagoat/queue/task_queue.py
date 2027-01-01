@@ -299,7 +299,7 @@ class TaskQueue(BaseQueue):
     def handle_get_stats(self, context):
         engine = context["seagoat_engine"]
         self._ensure_recovery_state(context)
-        # Cheap engine counters: no whole-collection reads per stats request.
+        # Cheap engine counters: no whole-index reads per stats request.
         indexing_stats = engine.get_indexing_stats(context["failed_chunks"])
         scheduled = context["lane"].status()
         analyzed_count = indexing_stats["analyzed"]

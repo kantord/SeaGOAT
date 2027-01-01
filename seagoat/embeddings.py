@@ -228,7 +228,7 @@ class OllamaEmbeddingFunction:
     def __init__(
         self,
         url: str = "http://localhost:11434",
-        model_name: str = "chroma/all-minilm-l6-v2-f32",
+        model_name: str = "all-minilm:l6-v2",
         timeout: int = 60,
     ) -> None:
         from ollama import Client
