@@ -85,6 +85,10 @@ are less complete.
   `preferred_providers`. To keep using another function from ChromaDB, install
   `chromadb` next to SeaGOAT and put `chromadb.utils.embedding_functions:` in
   front of its name.
+* **Custom embedding classes** (`module.path:ClassName`, including ChromaDB's)
+  are deprecated. They still work in 2.x, with a warning. Use
+  `FastEmbedEmbeddingFunction` or `OllamaEmbeddingFunction` with the model you
+  want instead.
 * **Ollama**: the default model is now `all-minilm:l6-v2`, from Ollama's own
   library, instead of Chroma's copy of it. If you don't set `model_name`, run
   `ollama pull all-minilm:l6-v2` before you start SeaGOAT.

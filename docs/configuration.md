@@ -139,10 +139,14 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
           `model_name` (default: `all-minilm:l6-v2`) and `timeout` (in seconds).
           Download the model first, for example with
           `ollama pull all-minilm:l6-v2`.
-      * `module.path:ClassName`: any installed class whose instances take a
-          list of texts and return one vector per text. For example,
+      * `module.path:ClassName` (deprecated): any installed class whose
+          instances take a list of texts and return one vector per text. For example,
           `chromadb.utils.embedding_functions:OpenAIEmbeddingFunction` if you
           install `chromadb` next to SeaGOAT.
+          This still works in SeaGOAT 2.x, with a warning, but will be removed
+          in a future major version. Use one of the two functions above with
+          a model of your choice instead. They don't cover hosted models, such
+          as OpenAI's, yet.
     * `arguments`: Arguments to pass to the embedding function.
 
     Changing the model embeds your code again. Models that run on your computer
