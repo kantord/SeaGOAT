@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import chromadb
+from chromadb.api.client import Client
 from chromadb.api.types import (
     Documents,
     Embeddable,
@@ -45,6 +46,11 @@ _INDEXING_ONNX_INTRA_OP_THREADS = max(1, (os.cpu_count() or 2) // 2)
 # or both may download and unpack into the same folder and corrupt
 # model.onnx.
 _MODEL_LOAD_LOCK = threading.Lock()
+
+# Clients of the same folder share one chromadb system, stopped when the last
+# of them closes. chromadb does not lock looking a system up together with
+# counting its users, so a closing client could stop it under a new one.
+_CLIENT_LOCK = threading.Lock()
 
 
 class EmbeddingError(RuntimeError):
@@ -314,12 +320,13 @@ def initialize(repository: Repository):
     cache = Cache("chroma", Path(repository.path), {})
     config = get_config_values(Path(repository.path))
 
-    chroma_client = chromadb.PersistentClient(
-        path=str(cache.get_cache_folder()),
-        settings=Settings(
-            anonymized_telemetry=False,
-        ),
-    )
+    with _CLIENT_LOCK:
+        chroma_client = chromadb.PersistentClient(
+            path=str(cache.get_cache_folder()),
+            settings=Settings(
+                anonymized_telemetry=False,
+            ),
+        )
     embedding_function = _get_embedding_function(config, _INDEX_ROLE)
     embedding_lock = _get_embedding_lock(config, _INDEX_ROLE)
     query_embedding_function = _get_embedding_function(config, _QUERY_ROLE)
@@ -449,6 +456,17 @@ def initialize(repository: Repository):
         # chromadb does not need any repo cache action
         pass
 
+    closed = False
+
+    def close():
+        # Once only: each close gives up one use of the shared system
+        nonlocal closed
+        with _CLIENT_LOCK:
+            if not closed:
+                closed = True
+                # PersistentClient is typed as ClientAPI, which lacks close()
+                cast(Client, chroma_client).close()
+
     return {
         "fetch": fetch,
         "fetch_in_snapshot": fetch_in_snapshot,
@@ -459,4 +477,5 @@ def initialize(repository: Repository):
         "all_ids": all_ids,
         "delete_ids": delete_ids,
         "cache_repo": cache_repo,
+        "close": close,
     }

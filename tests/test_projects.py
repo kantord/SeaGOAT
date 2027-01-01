@@ -155,3 +155,65 @@ def test_find_repositories_in_directory_returns_empty_without_repositories(tmp_p
 
 def test_find_repositories_in_directory_returns_empty_for_missing_directory(tmp_path):
     assert find_repositories_in_directory(str(tmp_path / "does-not-exist")) == []
+
+
+def test_a_project_being_removed_is_not_recreated_until_its_queue_stopped(
+    generate_repo,
+):
+    root = str(generate_repo().working_dir)
+    other_root = str(generate_repo().working_dir)
+    stopping, finish = threading.Event(), threading.Event()
+    created_while_stopping = []
+
+    class SlowQueue:
+        def shutdown(self):
+            stopping.set()
+            assert finish.wait(30)
+
+    def queue_factory(repo_path, config):
+        if repo_path == normalize_repo_path(root):
+            created_while_stopping.append(stopping.is_set() and not finish.is_set())
+        return SlowQueue()
+
+    projects = Projects(queue_factory)
+    first = projects.get(root)
+    results = {}
+    remover = threading.Thread(
+        target=lambda: results.update(removed=projects.remove(root)), daemon=True
+    )
+    getter = threading.Thread(
+        target=lambda: results.update(project=projects.get(root)), daemon=True
+    )
+    try:
+        remover.start()
+        assert stopping.wait(10)
+        getter.start()
+        getter.join(0.5)
+        assert getter.is_alive()
+        # Only the project being removed waits
+        assert projects.get(other_root).repo_path == normalize_repo_path(other_root)
+        with pytest.raises(UnknownProject):
+            projects.find(root)
+    finally:
+        finish.set()
+        remover.join(10)
+        if getter.ident is not None:
+            getter.join(10)
+
+    assert results["removed"] is True
+    assert results["project"] is not first
+    assert created_while_stopping == [False, False]
+
+
+def test_a_failing_queue_shutdown_does_not_block_the_project_forever(repo):
+    class BrokenQueue:
+        def shutdown(self):
+            raise RuntimeError("cannot stop")
+
+    projects = Projects(lambda repo_path, config: BrokenQueue())
+    first = projects.get(repo.working_dir)
+
+    with pytest.raises(RuntimeError, match="cannot stop"):
+        projects.remove(repo.working_dir)
+
+    assert projects.get(repo.working_dir) is not first

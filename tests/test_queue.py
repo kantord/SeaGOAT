@@ -10,6 +10,7 @@ from seagoat.queue.base_queue import (
     LOW_PRIORITY,
     MEDIUM_PRIORITY,
     BaseQueue,
+    QueueStopped,
     Task,
     TaskFailed,
     TaskTimedOut,
@@ -17,6 +18,7 @@ from seagoat.queue.base_queue import (
 from seagoat.queue.indexing_scheduler import ProjectLane
 from seagoat.queue.task_queue import TaskQueue
 from seagoat.repository import Repository
+from seagoat.utils.wait import wait_for
 from tests.fixtures.scheduling import manual_scheduler
 
 
@@ -427,3 +429,48 @@ def test_deferred_maintenance_does_not_run_after_a_task_wakes_worker():
     finally:
         queue.shutdown()
     assert not maintenance_ran.is_set()
+
+
+def test_enqueue_after_shutdown_fails_right_away(mocker):
+    mocker.patch("seagoat.queue.base_queue.TASK_TIMEOUT_SECONDS", 5)
+    queue = BaseQueue()
+    queue.shutdown()
+    queue.shutdown()
+
+    with pytest.raises(QueueStopped):
+        queue.enqueue("any_task")
+    assert queue.enqueue("any_task", wait_for_result=False) is None
+
+
+def test_tasks_left_behind_the_shutdown_fail_right_away(mocker):
+    mocker.patch("seagoat.queue.base_queue.TASK_TIMEOUT_SECONDS", 5)
+    started, release = threading.Event(), threading.Event()
+
+    class BusyQueue(BaseQueue):
+        def handle_block(self, _context):
+            started.set()
+            assert release.wait(30)
+
+    queue = BusyQueue()
+    queue.enqueue("block", wait_for_result=False)
+    assert started.wait(10)
+    errors = []
+
+    def enqueue(priority):
+        try:
+            queue.enqueue("left_behind", priority=priority)
+        except Exception as error:  # noqa: BLE001
+            errors.append(error)
+
+    threads = [threading.Thread(target=queue.shutdown, daemon=True)]
+    threads[0].start()
+    wait_for(lambda: queue._has_pending_task("shutdown"), 10)
+    for size, priority in enumerate((HIGH_PRIORITY, LOW_PRIORITY), start=2):
+        threads.append(threading.Thread(target=enqueue, args=(priority,), daemon=True))
+        threads[-1].start()
+        wait_for(lambda size=size: queue._task_queue.qsize() == size, 10)
+    release.set()
+    for thread in threads:
+        thread.join(10)
+
+    assert [type(error) for error in errors] == [QueueStopped, QueueStopped]

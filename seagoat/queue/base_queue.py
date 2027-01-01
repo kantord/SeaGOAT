@@ -48,7 +48,14 @@ class TaskTimedOut(Exception):
     """A task did not produce a result within the time limit"""
 
 
+class QueueStopped(TaskFailed):
+    """A task was not run because its queue has been shut down"""
+
+
 class BaseQueue:
+    # Set once the worker takes no more tasks
+    _stopped = False
+
     def __init__(self, **kwargs):
         self.kwargs = kwargs
         self._task_queue = PriorityQueue()
@@ -80,6 +87,9 @@ class BaseQueue:
             kwargs={**kwargs, "__result_queue": result_queue},
         )
         self._task_queue.put(task)
+        if self._stopped:
+            # The worker may have rejected what was left before this was put
+            self._reject_remaining_tasks()
         if wait_for_result:
             try:
                 result = result_queue.get(timeout=TASK_TIMEOUT_SECONDS)
@@ -137,6 +147,19 @@ class BaseQueue:
             Task(priority=HIGH_PRIORITY, name="shutdown", args=(), kwargs={})
         )
         self._worker_thread.join()
+
+    def _reject_remaining_tasks(self):
+        """Fail the tasks no worker will run, so their callers stop waiting."""
+        while not self._task_queue.empty():
+            try:
+                task = self._task_queue.get_nowait()
+            except Empty:
+                return  # another thread rejected it
+            result_queue = task.kwargs.get("__result_queue")
+            if result_queue is not None:
+                result_queue.put(
+                    QueueStopped(f"{task.name} was not run: its queue was shut down")
+                )
 
     def _handle_task(self, context, task: Task, context_error=None):
         logger.info("Handling task: %s", task.name)
@@ -197,6 +220,9 @@ class BaseQueue:
                 break
             self._handle_task(context, task, context_error=context_error)
             self._run_maintenance_if_allowed(context, context_error)
+        # In this order: enqueue() puts its task first and then checks _stopped
+        self._stopped = True
+        self._reject_remaining_tasks()
         if context_error is None:
             try:
                 self.handle_worker_exit(context)

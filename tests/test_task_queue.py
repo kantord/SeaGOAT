@@ -12,6 +12,7 @@ from queue import PriorityQueue
 from types import SimpleNamespace
 
 import pytest
+from chromadb.config import System
 
 from seagoat import __version__
 from seagoat.engine import Engine
@@ -496,3 +497,43 @@ def test_task_queue_maintenance_runs_under_continuous_task_load(repo, mocker):
             assert calls["n"] > runs_before_load
         finally:
             task_queue.shutdown()
+
+
+def test_shutdown_releases_the_ripgrep_mapping_and_the_chroma_client(repo, mocker):
+    engines = []
+    original_init = Engine.__init__
+
+    def recording_init(self, path):
+        original_init(self, path)
+        engines.append(self)
+
+    mocker.patch.object(Engine, "__init__", recording_init)
+    stop = mocker.spy(System, "stop")
+    scheduler = IndexingScheduler()
+    task_queue = TaskQueue(repo_path=repo.working_dir, scheduler=scheduler)
+    try:
+        task_queue.enqueue(
+            "query", query="hello", limit_clue=10, context_above=0, context_below=0
+        )
+        snapshot = engines[0]._snapshot
+        assert not snapshot.closed
+    finally:
+        task_queue.shutdown()
+        scheduler.shutdown()
+
+    assert snapshot.closed
+    assert stop.call_count == 1
+
+
+def test_shutdown_keeps_the_chroma_client_of_another_engine_usable(repo):
+    other = Engine(repo.working_dir)
+    scheduler = IndexingScheduler()
+    task_queue = TaskQueue(repo_path=repo.working_dir, scheduler=scheduler)
+    task_queue.enqueue("get_stats")
+    task_queue.shutdown()
+    scheduler.shutdown()
+
+    other.analyze_codebase()
+    assert other._all_indexed_ids() == other._current_ids != set()
+    other.close()
+    other.close()
