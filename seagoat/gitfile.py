@@ -46,11 +46,12 @@ class GitFile:
         self.commit_hashes.add(commit_hash)
 
     def get_metadata(self):
-        commit_messages = "\n-".join(sorted(self.commit_messages))
-        return f"""###
-    Filename: {self.path}
-    Commits:
-{commit_messages}"""
+        """The text that is embedded with every chunk of this file.
+
+        Commit messages are left out on purpose: they are the same for every
+        chunk of a file, so they make its chunks hard to tell apart.
+        """
+        return f"###\n    Filename: {self.path}\n"
 
     @property
     def lines(self) -> dict[int, str]:

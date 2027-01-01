@@ -6,7 +6,7 @@ import pytest
 from seagoat import _native
 from tests.reference_chunking import get_chunks as reference_get_chunks
 
-METADATA = "###\n    Filename: a.py\n    Commits:\nfix: something"
+METADATA = "###\n    Filename: a.py\n"
 
 TRICKY_FILES = [
     [],

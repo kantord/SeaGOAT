@@ -91,31 +91,6 @@ async def test_considers_filename_in_results(repo):
     assert results[0].gitfile.path == "cooking_recipes.txt"
 
 
-@pytest.mark.asyncio
-async def test_considers_commit_messages(repo):
-    repo.add_file_change_commit(
-        file_name="vehicles_1.txt",
-        contents="the the the",
-        commit_message="pizza tomato salami recipe",
-    )
-    repo.add_file_change_commit(
-        file_name="vehicles_2.txt",
-        contents=".",
-        commit_message="Add vehicle information",
-    )
-    repo.add_file_change_commit(
-        file_name="vehicles_2.txt",
-        contents="",
-        commit_message="Add vehicle information",
-    )
-    seagoat = Engine(repo.working_dir)
-    seagoat.analyze_codebase()
-    my_query = "italian pomodoro pie with slices of cured meat"
-    results = await seagoat.query(my_query)
-
-    assert results[0].gitfile.path == "vehicles_1.txt"
-
-
 def test_truncates_very_long_lines(repo):
     repo.add_file_change_commit(
         file_name="articles.txt",
@@ -174,6 +149,7 @@ async def test_includes_all_matching_lines_from_line(repo):
         1,
         2,
         4,
+        5,
         6,
         7,
         8,
@@ -210,7 +186,7 @@ async def test_exact_matches_have_higher_score(repo):
     assert results[0].gitfile.path == "devices.txt"
     # Line 12 is blank: it used to match "12" only through the line number
     # stored in the ripgrep cache
-    assert set(results[0].get_lines()) == {7, 8}
+    assert set(results[0].get_lines()) == {4, 6, 7, 8}
 
 
 @pytest.mark.asyncio

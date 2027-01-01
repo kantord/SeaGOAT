@@ -13,35 +13,17 @@ def repo_folder(repo):
     yield Path(repo.working_dir)
 
 
-@pytest.mark.parametrize(
-    "score, commit_messages",
-    [
-        pytest.param(
-            0.543245,
-            [
-                "First commit",
-                "Second commit",
-            ],
-            id="lists-all-commit-messages",
-        ),
-        pytest.param(
-            0.234234,
-            ["unrelated commit"],
-            id="with-a-single-commit",
-        ),
-    ],
-)
-def test_file_metadata(repo_folder, snapshot, score, commit_messages):
+def test_file_metadata_has_the_path_but_not_the_commit_messages(repo_folder):
     my_file = GitFile(
         None,
         "hello.md",
         repo_folder / "hello.md",
         "4eb3bd99c328ed9fdc4eeed781af39f19378fae7",
-        score,
-        commit_messages,
+        0.5,
+        ["First commit", "Second commit"],
     )
 
-    assert my_file.get_metadata() == snapshot
+    assert my_file.get_metadata() == "###\n    Filename: hello.md\n"
 
 
 def test_ignores_almost_empty_lines_in_chunks(repo):

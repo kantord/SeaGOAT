@@ -92,6 +92,9 @@ are less complete.
   model already had, from 0 (same meaning) to 4 (opposite). If you set it for
   `ONNXMiniLM_L6_V2` or Ollama, double your value.
 * **`server-info`**: `cacheLocation.chroma` is now `cacheLocation.vectors`.
+* **Commit messages**: they are no longer part of what the vector search
+  compares with your query. This makes results more precise and indexing faster,
+  but a query that quotes a commit message may rank the changed file lower.
 * **Disk space**: each model and index format has its own `vectors-*.sqlite3`
   file in the cache folder that `server-info` shows, and files that are no
   longer used stay there. You can delete those, and what ChromaDB left behind:
