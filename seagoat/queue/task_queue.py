@@ -120,6 +120,7 @@ class TaskQueue(BaseQueue):
     def handle_worker_exit(self, context):
         # After this returns no write of this project can still be running
         context["lane"].unregister(wait=True)
+        context["seagoat_engine"].close()
 
     def _ensure_recovery_state(self, context):
         context.setdefault("failed_chunks", set())
