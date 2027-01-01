@@ -1,9 +1,9 @@
+import json
 import os
 import re
 import shutil
 import tempfile
 
-import orjson
 import pytest
 import requests
 from click.testing import CliRunner
@@ -121,7 +121,7 @@ def mock_response_(mocker):
     def _mock_response(json_data, status_code=200):
         mock_resp = mocker.Mock(spec=requests.Response)
         mock_resp.status_code = status_code
-        mock_resp.text = orjson.dumps(json_data)
+        mock_resp.text = json.dumps(json_data)
         return mock_resp
 
     return _mock_response

@@ -462,8 +462,6 @@ def test_read_repositories_skips_non_string_entries():
 def test_write_instance_is_atomic():
     # write_to_json_file writes through a temporary file and os.replace, so a
     # concurrent reader never sees a half-written file.
-    import orjson
-
     from seagoat.utils.json_file import write_to_json_file
 
     file_path = Path(instance_file_path().parent) / "atomic-test.json"
@@ -471,7 +469,7 @@ def test_write_instance_is_atomic():
     try:
         write_to_json_file(file_path, ["a", "b"])
 
-        assert orjson.loads(file_path.read_bytes()) == ["a", "b"]
+        assert json.loads(file_path.read_bytes()) == ["a", "b"]
         assert not list(file_path.parent.glob(".atomic-test.json-*.tmp"))
     finally:
         file_path.unlink(missing_ok=True)

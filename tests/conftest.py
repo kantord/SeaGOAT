@@ -61,7 +61,6 @@ from typing import cast
 from unittest.mock import MagicMock
 
 import numpy as np
-import orjson
 import pytest
 import yaml
 from click.testing import CliRunner
@@ -399,7 +398,7 @@ def mock_server_error_factory(mocker, init_server_mock):
 
         mocked_response = MagicMock()
 
-        mocked_response.text = orjson.dumps(error_response)
+        mocked_response.text = json.dumps(error_response)
 
         return mocked_response
 

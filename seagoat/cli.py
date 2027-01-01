@@ -1,9 +1,9 @@
+import json
 import os
 import sys
 from pathlib import Path
 
 import click
-import orjson
 import requests
 from packaging.version import Version
 from yaspin import yaspin
@@ -45,8 +45,8 @@ def read_server_json(response):
     if response.status_code == 405:
         raise IncompatibleServer
     try:
-        data = orjson.loads(response.text)
-    except orjson.JSONDecodeError:
+        data = json.loads(response.text)
+    except json.JSONDecodeError:
         raise IncompatibleServer from None
     if not isinstance(data, dict):
         raise IncompatibleServer
@@ -60,7 +60,7 @@ def warn_if_update_available():
     response = requests.get(
         "https://pypi.org/pypi/seagoat/json", timeout=UPDATE_CHECK_TIMEOUT_SECONDS
     )
-    latest_version = orjson.loads(response.text)["info"]["version"]
+    latest_version = json.loads(response.text)["info"]["version"]
     if Version(latest_version) > Version(__version__):
         click.echo(
             f"Warning: An updated version {latest_version} of SeaGOAT is available. You have {__version__}.",

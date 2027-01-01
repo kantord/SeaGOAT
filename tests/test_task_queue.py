@@ -5,12 +5,12 @@ how chunks are analyzed by the worker thread, what query/status tasks return,
 and the reported accuracy of the index.
 """
 
+import json
 import logging
 import time
 from queue import PriorityQueue
 from types import SimpleNamespace
 
-import orjson
 import pytest
 
 from seagoat import __version__
@@ -175,7 +175,7 @@ def test_query_task_returns_serialized_results(repo):
             task_queue.shutdown()
 
     assert payload is not None
-    response = orjson.loads(payload)
+    response = json.loads(payload)
     assert response["version"] == __version__
     assert [result["path"] for result in response["results"]] == ["file1.md"]
     assert response["results"][0]["blocks"][0]["lines"][0]["line"] == 1
