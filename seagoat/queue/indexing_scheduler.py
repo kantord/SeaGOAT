@@ -9,10 +9,10 @@ Contracts
 
 Resource keys
     A batch's resource key identifies the embedding function it needs (see
-    ``seagoat.sources.chroma.embedding_resource_key``). Outage, probe and retry
+    ``seagoat.embeddings.embedding_resource_key``). Outage, probe and retry
     state is owned per resource key, so projects that share a model back off
     together and are probed once, while projects with different models are
-    independent. Storage failures belong to the project's own Chroma
+    independent. Storage failures belong to the project's own vector
     collection and pause only that project.
 
 Scheduling policy
@@ -53,7 +53,7 @@ from dataclasses import dataclass, replace
 from itertools import count
 from typing import Any
 
-from seagoat.sources.chroma import EmbeddingError
+from seagoat.embeddings import EmbeddingError
 
 logger = logging.getLogger(__name__)
 

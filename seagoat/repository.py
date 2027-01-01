@@ -337,7 +337,7 @@ class Repository:
         head_object_ids = self._get_files_at_head(head)
         files = self._get_working_tree_files() & head_object_ids.keys()
         # A path that is not valid UTF-8 arrives with surrogate escapes: the
-        # native chunker (a Rust &str), Chroma metadata and JSON output cannot
+        # native chunker (a Rust &str), the vector index and JSON output cannot
         # take it, and one such file used to stop chunking of every file
         # (2026-11-06 review, A1). Skip it, say so, index the rest.
         for path in sorted(path for path in files if not _is_utf8(path)):

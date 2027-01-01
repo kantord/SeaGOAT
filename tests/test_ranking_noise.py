@@ -23,7 +23,7 @@ def test_search_result_order_is_robust_to_embedding_noise(
     create_config_file(
         {
             "server": {
-                "chroma": {
+                "vectorSearch": {
                     "embeddingFunction": {
                         "name": (
                             "tests.fixtures.embedding_cache:"

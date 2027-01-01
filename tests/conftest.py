@@ -1,4 +1,3 @@
-import logging
 import os
 import shutil
 import signal
@@ -34,7 +33,7 @@ EMBEDDING_MISSES_LOG_DIR.mkdir(parents=True, exist_ok=True)
 # Network: allow only localhost plus the embedding model download host. Nothing
 # listens on 127.0.0.1:9, so requests/httpx fail fast, in-process and in every
 # subprocess. The ONNX model host must stay reachable: on a fresh machine or CI
-# chromadb downloads the model from
+# SeaGOAT downloads the model from
 # https://chroma-onnx-models.s3.amazonaws.com/... into ~/.cache/chroma.
 _proxy = "http://127.0.0.1:9"
 _no_proxy = "localhost,127.0.0.1,::1,chroma-onnx-models.s3.amazonaws.com"
@@ -90,11 +89,6 @@ except ImportError:
     pass
 else:
     cleanup_on_sigterm()
-
-
-@pytest.fixture(scope="session", autouse=True)
-def suppress_chromadb_logger():
-    logging.getLogger("chromadb").setLevel(logging.WARNING)
 
 
 @pytest.fixture(scope="session")
@@ -222,7 +216,7 @@ def _delete_unkept_cache_entries(cache_root: Path) -> None:
 # with create_config_file(global_config=True) are deep-merged over this.
 BASELINE_GLOBAL_CONFIG = {
     "server": {
-        "chroma": {
+        "vectorSearch": {
             "embeddingFunction": {
                 "name": "tests.fixtures.embedding_cache:CachedEmbeddingFunction",
                 "arguments": {},
@@ -503,8 +497,8 @@ def managed_process():
 
 @pytest.fixture(name="create_prepared_seagoat")
 def _create_prepared_seagoat(repo):
-    def _prepared_seagoat(query, ripgrep_lines, chroma_lines):
-        with mock_sources_context(repo, ripgrep_lines, chroma_lines):
+    def _prepared_seagoat(query, ripgrep_lines, vector_lines):
+        with mock_sources_context(repo, ripgrep_lines, vector_lines):
             seagoat = Engine(repo.working_dir)
             seagoat.analyze_codebase()
             seagoat.query_sync(query)
@@ -661,17 +655,11 @@ def pytest_addoption(parser):
 
 
 def pytest_sessionstart(session):
-    # Download, unpack and load the ONNX model once, in this process, before
-    # any test starts a server subprocess. Otherwise the first download can
-    # happen in a subprocess (on an embedding cache miss), which a test may
-    # kill while it unpacks the model. chromadb only checks that the model
-    # files exist, so the truncated model.onnx then breaks every later load
-    # with INVALID_PROTOBUF.
-    from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import (
-        ONNXMiniLM_L6_V2,
-    )
+    # Download the ONNX model once, before any test starts. Otherwise the
+    # first download counts towards the timeout of whichever test needs it.
+    from seagoat.embeddings import MiniLMEmbeddingFunction
 
-    ONNXMiniLM_L6_V2()(["warm up the embedding model"])
+    MiniLMEmbeddingFunction.ensure_downloaded()
 
 
 def _collect_embedding_misses() -> dict:

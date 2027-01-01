@@ -69,6 +69,24 @@ repository. Old and new servers share the same cache folders. Note that a
 `server.port` in a repository's `.seagoat.yml` is now ignored with a
 warning, because the port is global-only.
 
+### Vector search changes in 2.0
+
+SeaGOAT no longer uses ChromaDB. With the default embedding function, the
+first start copies the vectors of each existing index, so your code is not
+embedded again.
+
+* **Configuration**: rename `server.chroma` to `server.vectorSearch`. The old
+  name still works, with a warning.
+* **Embedding functions**: only `DefaultEmbeddingFunction`,
+  `ONNXMiniLM_L6_V2` and `OllamaEmbeddingFunction` are built in. To keep using
+  another one from ChromaDB, install `chromadb` next to SeaGOAT and put
+  `chromadb.utils.embedding_functions:` in front of its name. Indexes made
+  with any function other than the first two are built again.
+* **`server-info`**: `cacheLocation.chroma` is now `cacheLocation.vectors`.
+* **Disk space**: the old index stays in the cache folder that `server-info`
+  shows, in case you go back to 1.x. Otherwise, you can delete
+  `chroma.sqlite3` and the folders next to it.
+
 ## Developing with SeaGOAT-server
 
 SeaGOAT-server not only serves as a backend for the SeaGOAT command-line tool
@@ -98,7 +116,7 @@ You will receive a response similar to this:
     "servers": {
         "/path/to/repository/1": {
             "cacheLocation": {
-              "chroma": "/home/myuser/.cache/seagoat/bfe8133b9e871ea1c8498a0"
+              "vectors": "/home/myuser/.cache/seagoat/bfe8133b9e871ea1c8498a0"
             },
             "isRunning": true,
             "host": "127.0.0.1",
@@ -107,7 +125,7 @@ You will receive a response similar to this:
         },
         "/path/to/repository/2": {
             "cacheLocation": {
-              "chroma": "/home/myuser/.cache/seagoat/fbee39c83bd47a75e2f839"
+              "vectors": "/home/myuser/.cache/seagoat/fbee39c83bd47a75e2f839"
             },
             "isRunning": true,
             "host": "127.0.0.1",

@@ -2,17 +2,12 @@ import copy
 from pathlib import Path
 from unittest.mock import patch
 
-import chromadb
-import numpy as np
 import pytest
-from chromadb.utils import embedding_functions
 
 from seagoat.engine import Engine
-from seagoat.repository import Repository
-from seagoat.sources import chroma
-from seagoat.utils.config import DEFAULT_CONFIG
+from seagoat.sources import vectors
 
-# These tests use the real ChromaDB and embedding model.
+# These tests use the real index.
 
 
 def normalize_full_paths(data, repo):
@@ -142,8 +137,8 @@ def test_truncates_very_long_lines(repo):
 
     # Only the vector search truncates lines: query it alone, since ripgrep
     # reads whole lines and rightly finds both words in articles.txt
-    chroma_fetch = chroma.initialize(seagoat.repository)["fetch"]
-    results = list(chroma_fetch("tomato pizza", 10))
+    vector_fetch = vectors.initialize(seagoat.repository)["fetch"]
+    results = list(vector_fetch("tomato pizza", 10))
 
     assert results[0].gitfile.path == "vehicles.txt"
 
@@ -257,7 +252,7 @@ async def test_chunks_are_persisted_between_runs(repo):
 
 
 @pytest.mark.asyncio
-async def test_respects_limit_in_chromadb(repo):
+async def test_respects_limit_in_vector_search(repo):
     for i in range(100):
         repo.add_file_change_commit(
             file_name="devices2.txt",
@@ -341,33 +336,6 @@ async def test_custom_ignore_patterns(repo, create_config_file):
     assert "foo/devices2.txt" not in results_files
 
 
-def test_imports_embedding_function_from_module_and_class(generate_repo):
-    repo = generate_repo()
-    embedding_function = _initialize_and_get_embedding_function(
-        repo,
-        embedding_function={
-            "name": f"{__name__}:_DummyEmbeddingFunction",
-            "arguments": {"greeting": "hi"},
-        },
-    )
-
-    assert isinstance(embedding_function, _DummyEmbeddingFunction)
-    assert embedding_function.greeting == "hi"
-
-
-def test_user_defined_execution_provider(generate_repo):
-    repo = generate_repo()
-    embedding_function = _initialize_and_get_embedding_function(
-        repo,
-        embedding_function={
-            "name": "ONNXMiniLM_L6_V2",
-            "arguments": {"preferred_providers": ["CPUExecutionProvider"]},
-        },
-    )
-
-    assert embedding_function._preferred_providers == ["CPUExecutionProvider"]
-
-
 @pytest.mark.asyncio
 async def test_does_not_crash_when_file_lines_are_removed(repo):
     repo.add_file_change_commit(
@@ -411,7 +379,7 @@ async def test_does_not_crash_when_file_lines_are_removed(repo):
 @pytest.mark.asyncio
 async def test_supports_fractional_n_results_multiplier(repo, create_config_file):
     create_config_file(
-        {"server": {"chroma": {"nResultsMultiplier": 2.5}}}, global_config=False
+        {"server": {"vectorSearch": {"nResultsMultiplier": 2.5}}}, global_config=False
     )
     repo.add_file_change_commit(
         file_name="fruit.txt",
@@ -424,114 +392,3 @@ async def test_supports_fractional_n_results_multiplier(repo, create_config_file
     results = await seagoat.query("apple", limit_clue=5)
 
     assert "fruit.txt" in {result.gitfile.path for result in results}
-
-
-class _DummyEmbeddingFunction:
-    """A tiny embedding function used to test the 'module.path:ClassName' form."""
-
-    def __init__(self, greeting="hello"):
-        self.greeting = greeting
-
-    # Same parameter name as chromadb's EmbeddingFunction protocol
-    def __call__(self, input):  # pylint: disable=redefined-builtin
-        return [[0.0] * 384 for _ in input]
-
-
-def _initialize_and_get_embedding_function(repo, embedding_function=None):
-    config = copy.deepcopy(DEFAULT_CONFIG)
-    if embedding_function is not None:
-        config["server"]["chroma"]["embeddingFunction"] = embedding_function
-
-    with (
-        patch.object(chroma, "get_config_values", return_value=config),
-        patch.object(chroma.chromadb, "PersistentClient") as mock_client_class,
-    ):
-        chroma.initialize(Repository(repo.working_dir))
-        return mock_client_class.return_value.get_or_create_collection.call_args.kwargs[
-            "embedding_function"
-        ]
-
-
-def test_projects_share_one_embedding_function(generate_repo):
-    # One embedding function instance per (config, role): the indexing
-    # instance is shared by all projects and so is the query instance, but
-    # the two roles get separate instances.
-    repo1 = generate_repo()
-    repo2 = generate_repo()
-
-    index_function1 = _initialize_and_get_embedding_function(repo1)
-    index_function2 = _initialize_and_get_embedding_function(repo2)
-    query_function1 = chroma._get_embedding_function(DEFAULT_CONFIG, chroma._QUERY_ROLE)
-    query_function2 = chroma._get_embedding_function(DEFAULT_CONFIG, chroma._QUERY_ROLE)
-
-    assert index_function1 is index_function2
-    assert query_function1 is query_function2
-    assert index_function1 is not query_function1
-
-
-def test_different_embedding_function_arguments_are_not_shared(generate_repo):
-    repo1 = generate_repo()
-    repo2 = generate_repo()
-
-    embedding_function1 = _initialize_and_get_embedding_function(
-        repo1,
-        embedding_function={
-            "name": "OllamaEmbeddingFunction",
-            "arguments": {
-                "url": "http://localhost:11434",
-                "model_name": "all-minilm-l6-v2",
-            },
-        },
-    )
-    embedding_function2 = _initialize_and_get_embedding_function(
-        repo2,
-        embedding_function={
-            "name": "OllamaEmbeddingFunction",
-            "arguments": {
-                "url": "http://localhost:11434",
-                "model_name": "another-model",
-            },
-        },
-    )
-
-    assert embedding_function1 is not embedding_function2
-
-
-def test_default_embedding_function_loads_the_model_once_while_indexing(
-    mocker, tmp_path
-):
-    # Goes through a real collection: chromadb replaces some embedding
-    # functions with its own, so calling ours directly proves nothing
-    model_class = mocker.patch.object(chroma, "_LockedDownloadONNXMiniLM")
-    model_class.return_value.side_effect = lambda texts: [
-        np.zeros(384, dtype=np.float32) for _ in texts
-    ]
-    collection = chromadb.PersistentClient(path=str(tmp_path)).get_or_create_collection(
-        "code_data",
-        embedding_function=chroma.for_collection(chroma._DefaultEmbeddingFunction()),
-    )
-
-    collection.upsert(ids=["1"], documents=["first batch"])
-    collection.upsert(ids=["2"], documents=["second batch"])
-
-    model_class.assert_called_once_with()
-    assert model_class.return_value.call_count == 2
-
-
-def test_default_embedding_function_opens_collections_made_with_chromadbs(
-    tmp_path,
-):
-    client = chromadb.PersistentClient(path=str(tmp_path))
-    client.create_collection(
-        "code_data",
-        embedding_function=chroma.for_collection(
-            embedding_functions.DefaultEmbeddingFunction()
-        ),
-    )
-
-    collection = client.get_or_create_collection(
-        "code_data",
-        embedding_function=chroma.for_collection(chroma._DefaultEmbeddingFunction()),
-    )
-
-    assert collection.name == "code_data"

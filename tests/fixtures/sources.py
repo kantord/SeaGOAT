@@ -1,22 +1,22 @@
-"""Replace the ripgrep and chroma sources with fixed results for a test repo."""
+"""Replace the ripgrep and vector sources with fixed results for a test repo."""
 
 from contextlib import contextmanager
 from unittest.mock import patch
 
 from seagoat.repository import Repository
 from seagoat.result import Result
-from seagoat.sources import chroma, ripgrep
+from seagoat.sources import ripgrep, vectors
 
 
 @contextmanager
 def mock_sources_context(
-    repo, ripgrep_lines, chroma_lines, embedding=None, storage=None
+    repo, ripgrep_lines, vector_lines, embedding=None, storage=None
 ):
     """Deterministic in-memory stand-in for the real sources.
 
     ``embedding`` is a callable simulating the embedding step: raising
-    seagoat.sources.chroma.EmbeddingError simulates an embedding outage.
-    ``storage`` is a callable simulating Chroma storage: any exception raised
+    seagoat.embeddings.EmbeddingError simulates an embedding outage.
+    ``storage`` is a callable simulating index storage: any exception raised
     there propagates unchanged, just like a real upsert failure.
     """
 
@@ -40,14 +40,14 @@ def mock_sources_context(
 
         return mock_query
 
-    for file_path in set(list(ripgrep_lines.keys()) + list(chroma_lines.keys())):
+    for file_path in set(list(ripgrep_lines.keys()) + list(vector_lines.keys())):
         repo.add_file_change_commit(
             file_name=file_path,
             contents="\n" * 50,
             commit_message=f"Add {file_path}",
         )
 
-    # In-memory "Chroma" collection: the only place chunks are ever stored.
+    # In-memory index: the only place chunks are ever stored.
     store = {}
     batch_calls = []
 
@@ -94,15 +94,15 @@ def mock_sources_context(
 
     with (
         patch.object(ripgrep, "initialize") as mock_ripgrep,
-        patch.object(chroma, "initialize") as mock_chroma,
+        patch.object(vectors, "initialize") as mock_vectors,
     ):
         mock_ripgrep.return_value = {
             "fetch": create_mock_query(repo, ripgrep_lines),
             "cache_batch": reset_store,
             "cache_repo": reset_store,
         }
-        chroma_source = {
-            "fetch": create_mock_query(repo, chroma_lines, Result.add_vector_line),
+        vector_source = {
+            "fetch": create_mock_query(repo, vector_lines, Result.add_vector_line),
             "cache_batch": cache_batch,
             "write_batch": write_batch,
             "cache_chunk": cache_chunk,
@@ -112,5 +112,5 @@ def mock_sources_context(
             "all_ids": all_ids,
             "delete_ids": delete_ids,
         }
-        mock_chroma.return_value = chroma_source
-        yield chroma_source, batch_calls
+        mock_vectors.return_value = vector_source
+        yield vector_source, batch_calls

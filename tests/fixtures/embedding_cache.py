@@ -1,9 +1,9 @@
-"""A cached ChromaDB embedding function for the test suite.
+"""A cached embedding function for the test suite.
 
 Stores embeddings for texts that appear in the tests in a committed
 ``embedding_cache.npz`` file so most tests never run the real ONNX
 embedding model. The cache is selected through the global config file
-(``server.chroma.embeddingFunction.name`` set to
+(``server.vectorSearch.embeddingFunction.name`` set to
 ``tests.fixtures.embedding_cache:CachedEmbeddingFunction``), so it also
 applies to server subprocesses started by the tests.
 """
@@ -14,22 +14,21 @@ import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import numpy as np
-from chromadb.api.types import Documents, EmbeddingFunction, Embeddings
-from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+
+from seagoat.embeddings import MiniLMEmbeddingFunction
 
 _CACHE_FILE = Path(__file__).parent / "embedding_cache.npz"
 _MODEL_NAME = "all-MiniLM-L6-v2"
 _DIMENSION = 384
 
 
-class CachedEmbeddingFunction(EmbeddingFunction[Documents]):
+class CachedEmbeddingFunction:
     """Embedding function that serves vectors from a file-based cache.
 
     On a miss it computes the vector with a single lazily created
-    ``ONNXMiniLM_L6_V2()`` instance (reused for every miss) and logs the
+    ``MiniLMEmbeddingFunction()`` instance (reused for every miss) and logs the
     miss to the directory named by the ``SEAGOAT_EMBEDDING_CACHE_LOG``
     environment variable, so a later run with ``--update-embedding-cache``
     can persist it.
@@ -38,7 +37,7 @@ class CachedEmbeddingFunction(EmbeddingFunction[Documents]):
     def __init__(self) -> None:
         self._vectors: np.ndarray | None = None
         self._index: dict[str, int] = {}
-        self._model: Callable[[Documents], Embeddings] | None = None
+        self._model: Callable[[list[str]], np.ndarray | list[np.ndarray]] | None = None
         self._lock = threading.Lock()
 
     def _load_cache(self) -> np.ndarray:
@@ -54,9 +53,9 @@ class CachedEmbeddingFunction(EmbeddingFunction[Documents]):
             self._vectors = vectors
             return vectors
 
-    def _get_model(self) -> Callable[[Documents], Embeddings]:
+    def _get_model(self) -> Callable[[list[str]], np.ndarray | list[np.ndarray]]:
         if self._model is None:
-            self._model = ONNXMiniLM_L6_V2()
+            self._model = MiniLMEmbeddingFunction()
         return self._model
 
     @staticmethod
@@ -73,8 +72,7 @@ class CachedEmbeddingFunction(EmbeddingFunction[Documents]):
             output.write(json.dumps([key, [float(value) for value in vector]]) + "\n")
             output.flush()
 
-    # chromadb requires this exact parameter name
-    def __call__(self, input: Documents) -> Embeddings:  # pylint: disable=redefined-builtin
+    def __call__(self, input: list[str]) -> list[np.ndarray]:  # pylint: disable=redefined-builtin
         cached_vectors = self._load_cache()
         results: list = [None] * len(input)
         # (position in input, text, key) of every text not in the cache
@@ -95,25 +93,6 @@ class CachedEmbeddingFunction(EmbeddingFunction[Documents]):
                 results[position] = np.asarray(vector, dtype=np.float32)
 
         return results
-
-    @staticmethod
-    def build_from_config(config: dict[str, Any]) -> "CachedEmbeddingFunction":
-        CachedEmbeddingFunction.validate_config(config)
-        return CachedEmbeddingFunction()
-
-    @staticmethod
-    def name() -> str:
-        return "cached_embedding"
-
-    def get_config(self) -> dict[str, Any]:
-        return {}
-
-    def max_tokens(self) -> int:
-        return 256
-
-    @staticmethod
-    def validate_config(config: dict[str, Any]) -> None:
-        return
 
 
 class NoisyCachedEmbeddingFunction(CachedEmbeddingFunction):
@@ -141,6 +120,6 @@ class NoisyCachedEmbeddingFunction(CachedEmbeddingFunction):
         shifts = generator.integers(-self.ulps, self.ulps + 1, size=vector32.size)
         return (vector32 + shifts * np.spacing(vector32)).astype(np.float32)
 
-    def __call__(self, input: Documents) -> Embeddings:  # pylint: disable=redefined-builtin
+    def __call__(self, input: list[str]) -> list[np.ndarray]:  # pylint: disable=redefined-builtin
         vectors = super().__call__(input)
         return [self._perturb(text, vector) for text, vector in zip(input, vectors)]

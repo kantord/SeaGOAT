@@ -2,7 +2,7 @@
 # Usage
 
 SeaGOAT is a command-line tool designed to assist in querying your codebase.
-By using technologies such as ChromaDB and ripgrep, it goes beyond direct
+By using technologies such as vector embeddings and ripgrep, it goes beyond direct
 match searches and uses semantic meaning to quickly find
 details related to your query.
 

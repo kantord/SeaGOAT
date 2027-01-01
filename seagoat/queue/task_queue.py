@@ -14,7 +14,7 @@ from seagoat.queue.indexing_scheduler import (
     ResourceRecovered,
     make_batches,
 )
-from seagoat.sources import chroma
+from seagoat.sources import vectors
 
 logger = logging.getLogger(__name__)
 
@@ -139,8 +139,8 @@ class TaskQueue(BaseQueue):
             lane.registration_id,
             lane.resource_key,
             chunks,
-            engine.config["server"]["chroma"]["batchSize"],
-            chroma.chunk_metadata,
+            engine.config["server"]["vectorSearch"]["batchSize"],
+            vectors.chunk_metadata,
         )
         lane.replace(batches)
 
@@ -251,7 +251,7 @@ class TaskQueue(BaseQueue):
         self._enqueue_prune_if_needed(context)
 
     def handle_prune_index(self, context):
-        """Delete a bounded batch of stale Chroma rows from the current plan.
+        """Delete a bounded batch of stale index rows from the current plan.
 
         Runs only while no global job is outstanding, so deletion never
         overlaps an in-flight write. A repository change during pruning is

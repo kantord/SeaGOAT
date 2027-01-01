@@ -1,6 +1,6 @@
 """Repository edits are replanned while an indexing backlog is outstanding.
 
-Drives TaskQueue maintenance by hand against a real local Chroma with a
+Drives TaskQueue maintenance by hand against a real local index with a
 deterministic fake embedding function and a thread-less scheduler, with a
 fake clock for the maintenance interval.
 """
@@ -11,7 +11,8 @@ import pytest
 
 from seagoat.queue.task_queue import SECONDS_BETWEEN_MAINTENANCE
 from tests.fixtures.scheduling import drive
-from tests.test_index_pruning import _collection_ids, _make_engine, _make_task_queue
+from tests.fixtures.vector_index import stored_ids
+from tests.test_index_pruning import _make_engine, _make_task_queue
 
 
 @pytest.fixture(name="backlog")
@@ -22,7 +23,7 @@ def backlog_fixture(repo, mocker):
         "seagoat.queue.task_queue.time.monotonic", side_effect=lambda: clock["now"]
     )
     engine, _ = _make_engine(repo.working_dir)
-    engine.config["server"]["chroma"]["batchSize"] = 1
+    engine.config["server"]["vectorSearch"]["batchSize"] = 1
     queue, context = _make_task_queue(engine)
     written = []
     real_write = context["lane"].write
@@ -156,11 +157,11 @@ def test_row_written_by_an_old_plan_is_pruned_after_the_backlog(repo, backlog):
 
     drive(queue, context)
     assert lane.outstanding() == 0
-    assert stale_id in _collection_ids(repo.working_dir)
+    assert stale_id in stored_ids(repo.working_dir)
 
     # The pass after the backlog finds the stale row and prunes it
     next_pass()
     assert plan_calls == [1]
     drive(queue, context)
-    assert stale_id not in _collection_ids(repo.working_dir)
+    assert stale_id not in stored_ids(repo.working_dir)
     assert context["replan_after_drain"] is False

@@ -14,7 +14,8 @@ import pytest
 from seagoat.cache import Cache
 from seagoat.engine import Engine
 from seagoat.repository import Repository
-from seagoat.sources import chroma, ripgrep
+from seagoat.sources import ripgrep, vectors
+from seagoat.vector_store import Match
 
 TIMEOUT = 20
 
@@ -22,10 +23,12 @@ TIMEOUT = 20
 def _ripgrep_only_engine(repo) -> Engine:
     """An Engine with the real ripgrep source and no vector source.
 
-    Chroma does not take part in snapshot publication (it has no per-snapshot
+    The index does not take part in snapshot publication (it has no per-snapshot
     state), so leaving it out keeps these tests deterministic and fast.
     """
     engine = Engine(repo.working_dir)
+    for source in engine._fetchers["sync"]:
+        source["close"]()
     engine._fetchers["sync"] = []
     return engine
 
@@ -327,19 +330,14 @@ def test_stale_vectors_are_filtered_against_the_query_snapshot(repo):
     repository = Repository(repo.working_dir)
     snapshot = repository.scan()
     current_id = snapshot.object_ids["file2.py"]
-    rows = {
-        "metadatas": [
-            [
-                {"path": "file2.py", "line": 1, "git_object_id": current_id},
-                {"path": "file2.py", "line": 1, "git_object_id": "0" * 40},
-                {"path": "gone.py", "line": 1, "git_object_id": current_id},
-            ]
-        ],
-        "distances": [[0.1, 0.2, 0.3]],
-    }
-    config = {"server": {"chroma": {"maxVectorDistance": 1.0}}}
+    matches = [
+        Match("file2.py", 1, current_id, 0.1),
+        Match("file2.py", 1, "0" * 40, 0.2),
+        Match("gone.py", 1, current_id, 0.3),
+    ]
+    config = {"server": {"vectorSearch": {"maxVectorDistance": 1.0}}}
 
-    results = list(chroma.format_results("query", snapshot, rows, config))
+    results = list(vectors.format_results("query", snapshot, matches, config))
 
     assert [(r.gitfile.path, sorted(r.lines)) for r in results] == [("file2.py", [1])]
 

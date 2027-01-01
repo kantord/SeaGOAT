@@ -16,7 +16,7 @@ DEFAULT_CONFIG = {
         "port": None,
         "ignorePatterns": [],
         "readMaxCommits": 5_000,
-        "chroma": {
+        "vectorSearch": {
             "batchSize": 20,
             "embeddingFunction": {
                 "name": "DefaultEmbeddingFunction",
@@ -55,6 +55,37 @@ DEFAULT_CONFIG = {
     },
 }
 
+_VECTOR_SEARCH_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "batchSize": {"type": "integer", "minimum": 1},
+        "embeddingFunction": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "name": {"type": "string"},
+                "arguments": {"type": "object"},
+            },
+        },
+        "maxVectorDistance": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 10.0,
+        },
+        "maxChunksToFetch": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1000,
+        },
+        "nResultsMultiplier": {
+            "type": "number",
+            "minimum": 1.0,
+            "maximum": 10.0,
+        },
+    },
+}
+
 CONFIG_SCHEMA = {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "type": "object",
@@ -75,36 +106,9 @@ CONFIG_SCHEMA = {
                     "type": "array",
                     "items": {"type": "string"},
                 },
-                "chroma": {
-                    "type": "object",
-                    "additionalProperties": False,
-                    "properties": {
-                        "batchSize": {"type": "integer", "minimum": 1},
-                        "embeddingFunction": {
-                            "type": "object",
-                            "additionalProperties": False,
-                            "properties": {
-                                "name": {"type": "string"},
-                                "arguments": {"type": "object"},
-                            },
-                        },
-                        "maxVectorDistance": {
-                            "type": "number",
-                            "minimum": 0.1,
-                            "maximum": 10.0,
-                        },
-                        "maxChunksToFetch": {
-                            "type": "integer",
-                            "minimum": 10,
-                            "maximum": 1000,
-                        },
-                        "nResultsMultiplier": {
-                            "type": "number",
-                            "minimum": 1.0,
-                            "maximum": 10.0,
-                        },
-                    },
-                },
+                "vectorSearch": _VECTOR_SEARCH_SCHEMA,
+                # Deprecated name of vectorSearch
+                "chroma": _VECTOR_SEARCH_SCHEMA,
                 "ripgrep": {
                     "type": "object",
                     "additionalProperties": False,
@@ -222,11 +226,36 @@ def _strip_deprecated_min_chunks_to_analyze(parsed_config: dict, config_file) ->
     )
 
 
+_warned_deprecated_chroma_files: set[Path] = set()
+
+
+def _rename_deprecated_chroma_section(parsed_config: dict, config_file) -> None:
+    """Move server.chroma to server.vectorSearch, warning once per file.
+
+    Settings that are also in server.vectorSearch keep the value they have there.
+    """
+    old_section = _pop_key_path(parsed_config, ("server", "chroma"))
+    if old_section is None:
+        return
+    server = parsed_config["server"]
+    server["vectorSearch"] = {**old_section, **server.get("vectorSearch", {})}
+    config_file = Path(config_file)
+    if config_file in _warned_deprecated_chroma_files:
+        return
+    _warned_deprecated_chroma_files.add(config_file)
+    logger.warning(
+        "'server.chroma' in %s is deprecated: rename it to 'server.vectorSearch'.",
+        config_file,
+    )
+
+
 def validate_config_file(config_file: str):
     if os.path.exists(config_file):
         content = read_file_with_correct_encoding(config_file)
         new_config = yaml.safe_load(content) or {}
         jsonschema.validate(instance=new_config, schema=CONFIG_SCHEMA)
+        # Before anything looks up settings by name, GLOBAL_ONLY_KEYS included
+        _rename_deprecated_chroma_section(new_config, config_file)
         return new_config
     return {}
 
@@ -272,10 +301,10 @@ def get_config_values(repo_path: Path):
 GLOBAL_ONLY_KEYS = [
     # LLM provider and endpoint: would receive API keys and code
     ("generative",),
-    # Any chroma embedding function with any arguments, e.g. an OpenAI one
+    # Any embedding function with any arguments, e.g. an OpenAI one
     # with an attacker's api_base and api_key_env_var naming any environment
     # variable, which is then sent as a bearer token
-    ("server", "chroma", "embeddingFunction"),
+    ("server", "vectorSearch", "embeddingFunction"),
     # Network interface the server listens on: a repo must not be able to
     # expose your code to the network
     ("server", "host"),
