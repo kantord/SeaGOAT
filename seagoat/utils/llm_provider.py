@@ -14,7 +14,7 @@ PROVIDER_DEFAULTS = {
         "model": "deepseek-r1:8b",
     },
     "openai": {
-        "model": "gpt-4o-mini",
+        "model": "gpt-6-luna",
     },
     "minimax": {
         "model": "MiniMax-M2.5",

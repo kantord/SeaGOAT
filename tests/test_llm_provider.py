@@ -157,7 +157,7 @@ def test_openai_uses_default_model(mocker):
     list(stream_chat(config, [{"role": "user", "content": "q"}]))
 
     create = get_client.return_value.chat.completions.create
-    assert create.call_args[1]["model"] == "gpt-4o-mini"
+    assert create.call_args[1]["model"] == "gpt-6-luna"
 
 
 def test_ollama_handles_empty_chunks(mocker):
