@@ -17,7 +17,7 @@ DEFAULT_CONFIG = {
         "ignorePatterns": [],
         "readMaxCommits": 5_000,
         "vectorSearch": {
-            "batchSize": 20,
+            "batchSize": 100,
             "embeddingFunction": {
                 "name": "DefaultEmbeddingFunction",
                 "arguments": {},
