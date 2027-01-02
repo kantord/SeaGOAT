@@ -48,8 +48,8 @@ server:
       name: "DefaultEmbeddingFunction"
       arguments: {}
     maxVectorDistance: 1.5  # Maximum vector distance for results (0.1-10.0)
-    maxChunksToFetch: 100   # Maximum chunks to fetch from vector DB (10-1000)
-    nResultsMultiplier: 2   # Multiplier for over-fetching results (1.0-10.0)
+    maxChunksToFetch: 25    # Maximum chunks to fetch from vector DB (10-1000)
+    nResultsMultiplier: 3   # Multiplier for over-fetching result lines (1.0-10.0)
 
   # Ripgrep text search configuration
   ripgrep:
@@ -154,10 +154,10 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
     cache folder or to `FASTEMBED_CACHE_PATH` if you set it.
   * `maxVectorDistance`: Maximum vector distance for results
     (default: 1.5, range: 0.1-10.0)
-  * `maxChunksToFetch`: Maximum chunks to fetch from vector database
-    (default: 100, range: 10-1000)
-  * `nResultsMultiplier`: Multiplier for over-fetching results
-    (default: 2, range: 1.0-10.0)
+  * `maxChunksToFetch`: Maximum chunks to fetch from the vector index for one
+    query. A chunk has up to 12 lines (default: 25, range: 10-1000)
+  * `nResultsMultiplier`: The vector search stops adding chunks once it has this
+    many times more lines than the query's limit (default: 3, range: 1.0-10.0)
 
   For example, to use another model, and only the CPU:
 
@@ -231,8 +231,8 @@ server:
 
   # Optimize vector search
   vectorSearch:
-    maxChunksToFetch: 200 # Fetch more results for better recall
-    nResultsMultiplier: 3 # Over-fetch more aggressively
+    maxChunksToFetch: 50  # Fetch more results for better recall
+    nResultsMultiplier: 4 # Over-fetch more aggressively
 ```
 
 ### For Better Search Quality
@@ -243,8 +243,8 @@ To improve search result quality at the cost of some performance:
 server:
   vectorSearch:
     maxVectorDistance: 2.0    # Accept more distant matches
-    maxChunksToFetch: 300     # Fetch more candidates
-    nResultsMultiplier: 4     # Over-fetch more results
+    maxChunksToFetch: 75      # Fetch more candidates
+    nResultsMultiplier: 5     # Over-fetch more results
 
   query:
     defaultLimitClue: 1000    # Return more results by default
@@ -266,7 +266,7 @@ server:
     maxWorkers: 1         # Single-threaded processing
 
   vectorSearch:
-    maxChunksToFetch: 50  # Fetch fewer results
+    maxChunksToFetch: 15  # Fetch fewer results
     nResultsMultiplier: 1.5
 ```
 

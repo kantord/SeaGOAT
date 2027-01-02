@@ -23,8 +23,8 @@ DEFAULT_CONFIG = {
                 "arguments": {},
             },
             "maxVectorDistance": 1.5,
-            "maxChunksToFetch": 100,
-            "nResultsMultiplier": 2,
+            "maxChunksToFetch": 25,
+            "nResultsMultiplier": 3,
         },
         "ripgrep": {
             "maxFileSize": 200,  # 200 KB

@@ -46,11 +46,12 @@ class GitFile:
         self.commit_hashes.add(commit_hash)
 
     def get_metadata(self):
-        commit_messages = "\n-".join(sorted(self.commit_messages))
-        return f"""###
-    Filename: {self.path}
-    Commits:
-{commit_messages}"""
+        """The text that is embedded with every chunk of this file.
+
+        Commit messages are left out on purpose: they are the same for every
+        chunk of a file, so they make its chunks hard to tell apart.
+        """
+        return f"###\n    Filename: {self.path}\n"
 
     @property
     def lines(self) -> dict[int, str]:
@@ -59,8 +60,8 @@ class GitFile:
     def get_chunks(self):
         # TODO: should be turned into a class method on FileChunk
         return [
-            FileChunk(self, codeline, chunk, chunk_id)
-            for codeline, chunk, chunk_id in _native.get_chunks(
+            FileChunk(self, first_line, last_line, chunk, chunk_id)
+            for first_line, last_line, chunk, chunk_id in _native.get_chunks(
                 self.path,
                 self.object_id,
                 list(self.lines.values()),
@@ -70,10 +71,20 @@ class GitFile:
 
 
 class FileChunk:
-    def __init__(self, parent: GitFile, codeline: int, chunk: str, chunk_id: str):
+    """A few lines of a file that are embedded together (last_line included)."""
+
+    def __init__(
+        self,
+        parent: GitFile,
+        first_line: int,
+        last_line: int,
+        chunk: str,
+        chunk_id: str,
+    ):
         self.path = parent.path
         self.object_id = parent.object_id
-        self.codeline = codeline
+        self.first_line = first_line
+        self.last_line = last_line
         self.chunk = chunk
         self.chunk_id = chunk_id
         # Absolute rank of the parent file within its project (0 is the top
@@ -81,4 +92,4 @@ class FileChunk:
         self.file_rank = 0
 
     def __repr__(self) -> str:
-        return f"<FileChunk {self.path} {self.codeline}>"
+        return f"<FileChunk {self.path} {self.first_line}-{self.last_line}>"

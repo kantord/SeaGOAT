@@ -58,19 +58,6 @@ asdf
     results = await seagoat.query(my_regex_query)
 
     assert results[0].gitfile.path == "line_positions.txt"
-    # Blank lines 11 and 17 only matched through their line numbers, which
-    # used to be part of the ripgrep cache line; the cache now contains only
-    # line text, so those false hits are gone.
-    assert set(results[0].get_lines()) == {
-        1,
-        2,
-        3,
-        8,
-        9,
-        10,
-        12,
-        13,
-        14,
-        15,
-        16,
-    }
+    # Lines 1 to 10 are the chunk about fruits. Lines 12 and 13 match the
+    # regex, and the rest of their chunk does not appear.
+    assert set(results[0].get_lines()) == {*range(1, 11), 12, 13}

@@ -9,11 +9,18 @@ from seagoat.cache import Cache
 from seagoat.vector_store import Chunk
 
 
-def make_chunk(chunk_id, text, codeline=3, path="recipes.txt", object_id="deadbeef"):
+def make_chunk(
+    chunk_id,
+    text,
+    lines=(3, 3),
+    path="recipes.txt",
+    object_id="deadbeef",
+):
     return SimpleNamespace(
         chunk_id=chunk_id,
         chunk=text,
-        codeline=codeline,
+        first_line=lines[0],
+        last_line=lines[1],
         path=path,
         object_id=object_id,
     )
@@ -56,7 +63,9 @@ def _connect(repo_path):
 def stored_chunks(repo_path) -> dict[str, Chunk]:
     """Every stored chunk by its ID, read from the file itself."""
     with _connect(repo_path) as db:
-        rows = db.execute("SELECT id, path, line, git_object_id FROM chunks")
+        rows = db.execute(
+            "SELECT id, path, first_line, last_line, git_object_id FROM chunks"
+        )
         return {row[0]: Chunk(*row) for row in rows}
 
 

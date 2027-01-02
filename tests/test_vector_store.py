@@ -6,7 +6,7 @@ from seagoat.vector_store import Chunk, VectorStore
 
 
 def _chunks(*ids):
-    return [Chunk(chunk_id, f"{chunk_id}.py", 1, "object") for chunk_id in ids]
+    return [Chunk(chunk_id, f"{chunk_id}.py", 1, 1, "object") for chunk_id in ids]
 
 
 def _paths(store, query, limit=10):

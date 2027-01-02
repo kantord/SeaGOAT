@@ -2,8 +2,8 @@
 Generate src/isalnum_table.rs: the code point ranges for which Python's
 str.isalnum() is true.
 
-Chunk IDs must stay identical to the ones the Python implementation produced,
-and Rust's char::is_alphanumeric() disagrees with str.isalnum() on some
+The chunking skips text with too few such characters, and its tests check that
+against str.isalnum(). Rust's char::is_alphanumeric() disagrees with it on some
 characters (e.g. combining marks), so the Rust side uses this table instead.
 
 Run with the Python version in .python-version:
