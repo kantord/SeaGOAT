@@ -10,13 +10,19 @@ from seagoat.sources import vectors
 # These tests use the real index.
 
 
-def normalize_full_paths(data, repo):
+def normalize_results(data, repo):
     real_repo_path = repo.working_dir
     fake_repo_path = "/path/to/repo"
     deep_copy_of_data = copy.deepcopy(data)
     deep_copy_of_data["fullPath"] = deep_copy_of_data["fullPath"].replace(
         real_repo_path, fake_repo_path
     )
+    # The compressed model's vectors differ a little between processors
+    del deep_copy_of_data["score"]
+    for block in deep_copy_of_data["blocks"]:
+        del block["score"]
+        for line in block["lines"]:
+            del line["score"]
 
     return deep_copy_of_data
 
@@ -36,9 +42,7 @@ async def test_gets_data_using_vector_embeddings(repo, snapshot):
     assert len({result.gitfile.path for result in results}) == len(list(results))
 
     # Tests that file lines are included for each result
-    assert [
-        normalize_full_paths(result.to_json(), repo) for result in results
-    ] == snapshot
+    assert [normalize_results(result.to_json(), repo) for result in results] == snapshot
 
 
 def test_allows_fetching_data_synchronously(repo):

@@ -659,11 +659,13 @@ def pytest_addoption(parser):
 
 
 def pytest_sessionstart(session):
-    # Download the model once, before any test starts. Otherwise the
+    # Download the models once, before any test starts. Otherwise the
     # first download counts towards the timeout of whichever test needs it.
     from seagoat.embeddings import FastEmbedEmbeddingFunction
 
     _ = FastEmbedEmbeddingFunction()._model
+    # The normal model, which the embedding cache is made with
+    _ = FastEmbedEmbeddingFunction(providers=["CPUExecutionProvider"])._model
 
 
 def _collect_embedding_misses() -> dict:

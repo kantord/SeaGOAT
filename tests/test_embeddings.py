@@ -40,7 +40,8 @@ def test_real_model_makes_the_committed_vectors():
     cache._load_cache()
     assert all(cache._key_for(text) in cache._index for text in SAMPLE_QUERIES)
 
-    made = FastEmbedEmbeddingFunction()(SAMPLE_QUERIES)
+    normal = FastEmbedEmbeddingFunction(providers=["CPUExecutionProvider"])
+    made = normal(SAMPLE_QUERIES)
 
     assert made.dtype == np.float32
     np.testing.assert_allclose(made, np.stack(cache(SAMPLE_QUERIES)), atol=1e-5)
@@ -82,6 +83,31 @@ def test_fastembed_model_and_providers_can_be_chosen(monkeypatch, tmp_path):
     assert created.args == ("m",)
     assert created.kwargs["providers"] == ["p"]
     assert created.kwargs["cache_dir"] == str(tmp_path / "models")
+
+
+def test_compressed_default_model_is_close_to_the_normal_one():
+    # Both use the same index, so their vectors have to be comparable
+    compressed = FastEmbedEmbeddingFunction()
+    normal = FastEmbedEmbeddingFunction(providers=["CPUExecutionProvider"])
+
+    similarities = (compressed(SAMPLE_QUERIES) * normal(SAMPLE_QUERIES)).sum(axis=1)
+
+    assert similarities.min() > 0.95
+    assert compressed.index_identity() == normal.index_identity()
+
+
+@pytest.mark.parametrize(
+    ("arguments", "model"),
+    [
+        ({}, embeddings._COMPRESSED_MODEL),
+        ({"providers": ["CPUExecutionProvider"]}, embeddings._DEFAULT_MODEL),
+        ({"model_name": "other"}, "other"),
+    ],
+)
+def test_only_the_default_model_on_a_cpu_is_compressed(arguments, model):
+    created = _created_models(_config("FastEmbedEmbeddingFunction", **arguments))
+
+    assert created.args == (model,)
 
 
 @pytest.mark.parametrize("fails_when", ["loading", "embedding"])

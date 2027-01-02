@@ -129,7 +129,9 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
   * `embeddingFunction` (global configuration file only):
     * `name`: Name of the embedding function to use:
       * `DefaultEmbeddingFunction`: the all-MiniLM-L6-v2 model, run on your
-          computer
+          computer. On a CPU this is a compressed version, which is faster and
+          finds about the same results. To use the normal version, set
+          `providers` to `["CPUExecutionProvider"]`
       * `FastEmbedEmbeddingFunction`: any [text embedding model that FastEmbed
           supports](https://qdrant.github.io/fastembed/examples/Supported_Models/),
           run on your computer. Takes `model_name` and `providers`, a list of

@@ -72,7 +72,7 @@ warning, because the port is global-only.
 ### Vector search changes in 2.0
 
 SeaGOAT no longer uses ChromaDB. The first start of 2.0 downloads the embedding
-model again (about 90 MB) and indexes every repository again, which can take
+model again (about 25 MB) and indexes every repository again, which can take
 hours for a big one. You can already search while that runs, but the results
 are less complete.
 

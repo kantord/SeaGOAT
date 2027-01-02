@@ -14,7 +14,6 @@
               'resultTypes': list([
                 'result',
               ]),
-              'score': 1.3205,
             }),
             dict({
               'line': 2,
@@ -22,7 +21,6 @@
               'resultTypes': list([
                 'result',
               ]),
-              'score': 1.3205,
             }),
             dict({
               'line': 3,
@@ -30,15 +28,12 @@
               'resultTypes': list([
                 'result',
               ]),
-              'score': 1.2,
             }),
           ]),
-          'score': 1.2000000000000002,
         }),
       ]),
       'fullPath': '/path/to/repo/file1.md',
       'path': 'file1.md',
-      'score': 1.8,
     }),
   ])
 # ---
