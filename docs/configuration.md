@@ -133,8 +133,8 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
       * `FastEmbedEmbeddingFunction`: any [text embedding model that FastEmbed
           supports](https://qdrant.github.io/fastembed/examples/Supported_Models/),
           run on your computer. Takes `model_name` and `providers`, a list of
-          ONNX Runtime execution providers. Using a GPU needs a version of
-          ONNX Runtime with support for it, such as `onnxruntime-gpu`.
+          ONNX Runtime execution providers that replaces the automatic choice
+          described in [Using a GPU](#using-a-gpu).
       * `OllamaEmbeddingFunction`: a model served by Ollama. Takes `url`,
           `model_name` (default: `all-minilm:l6-v2`) and `timeout` (in seconds).
           Download the model first, for example with
@@ -159,7 +159,7 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
   * `nResultsMultiplier`: Multiplier for over-fetching results
     (default: 2, range: 1.0-10.0)
 
-  For example, to use another model with CUDA:
+  For example, to use another model, and only the CPU:
 
   ```yaml
   server:
@@ -168,7 +168,7 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
         name: "FastEmbedEmbeddingFunction"
         arguments:
           model_name: "BAAI/bge-small-en-v1.5"
-          providers: ["CUDAExecutionProvider"]
+          providers: ["CPUExecutionProvider"]
       maxVectorDistance: 1.2
       maxChunksToFetch: 150
       nResultsMultiplier: 2.5
@@ -269,3 +269,24 @@ server:
     maxChunksToFetch: 50  # Fetch fewer results
     nResultsMultiplier: 1.5
 ```
+
+## Using a GPU
+
+SeaGOAT runs the embedding model on an NVIDIA GPU automatically if the version
+of ONNX Runtime that is installed with it supports one. If the GPU doesn't work,
+it uses the CPU. The server's log says which one it uses, as
+`CUDAExecutionProvider` or `CPUExecutionProvider`.
+
+The normal installation only supports the CPU. `onnxruntime` and
+`onnxruntime-gpu` don't work next to each other, so replace one with the other.
+This downloads more than 1 GB, and needs NVIDIA driver 580 or newer:
+
+```bash
+pipx runpip seagoat uninstall -y onnxruntime onnxruntime-gpu
+pipx runpip seagoat install "onnxruntime-gpu[cuda,cudnn]"
+```
+
+Then restart the server. Updating SeaGOAT brings back the CPU version, so run
+both commands again after an update.
+
+Other GPUs, such as AMD's and Apple's, are not used automatically.

@@ -1,5 +1,5 @@
 import copy
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -82,6 +82,42 @@ def test_fastembed_model_and_providers_can_be_chosen(monkeypatch, tmp_path):
     assert created.args == ("m",)
     assert created.kwargs["providers"] == ["p"]
     assert created.kwargs["cache_dir"] == str(tmp_path / "models")
+
+
+@pytest.mark.parametrize("fails_when", ["loading", "embedding"])
+def test_broken_gpu_falls_back_to_the_cpu(fails_when, caplog):
+    def create(model_name, providers, **_):
+        broken = providers is None
+        if broken and fails_when == "loading":
+            raise RuntimeError("no such GPU")
+        model = MagicMock()
+        model.model.model.get_providers.return_value = providers
+        model.embed.return_value = [np.ones(2)]
+        if broken:
+            model.embed.side_effect = RuntimeError("out of memory")
+        return model
+
+    with (
+        patch("fastembed.TextEmbedding", side_effect=create),
+        patch(
+            "onnxruntime.get_available_providers",
+            return_value=["CUDAExecutionProvider", "CPUExecutionProvider"],
+        ),
+        caplog.at_level("INFO"),
+    ):
+        assert FastEmbedEmbeddingFunction()(["a"]).tolist() == [[1, 1]]
+        assert "using the CPU instead" in caplog.text
+        assert "runs with CPUExecutionProvider" in caplog.text
+
+        # A provider that was asked for is never replaced
+        with (
+            patch.object(
+                FastEmbedEmbeddingFunction, "_load_model", side_effect=RuntimeError
+            ) as load,
+            pytest.raises(RuntimeError),
+        ):
+            FastEmbedEmbeddingFunction(providers=["CUDAExecutionProvider"])(["a"])
+        load.assert_called_once_with(["CUDAExecutionProvider"])
 
 
 class _Custom:
