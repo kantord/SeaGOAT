@@ -44,7 +44,11 @@ class EmbeddingError(RuntimeError):
 
 
 class FastEmbedEmbeddingFunction:
-    """A model that FastEmbed downloads once and runs on this computer."""
+    """A model that FastEmbed downloads once and runs on this computer.
+
+    Unless ``providers`` says otherwise, it runs on an NVIDIA GPU if the installed
+    ONNX Runtime supports one and it works, and on the CPU if not.
+    """
 
     def __init__(
         self,
@@ -61,7 +65,32 @@ class FastEmbedEmbeddingFunction:
 
     @cached_property
     def _model(self) -> Any:
-        # Created by the first call, because this can download the model
+        """Created by the first call, because this can download the model."""
+        import onnxruntime
+
+        model = None
+        if (
+            self._providers is None
+            and "CUDAExecutionProvider" in onnxruntime.get_available_providers()
+        ):
+            try:
+                model = self._load_model(None)
+                # Some problems only show when the GPU has to do something
+                list(model.embed(["probe"]))
+            except Exception:
+                logger.warning(
+                    "The GPU could not run the embedding model, using the CPU instead.",
+                    exc_info=True,
+                )
+                model = self._load_model(["CPUExecutionProvider"])
+        if model is None:
+            model = self._load_model(self._providers)
+        logger.info(
+            "The embedding model runs with %s.", model.model.model.get_providers()[0]
+        )
+        return model
+
+    def _load_model(self, providers: list[str] | None) -> Any:
         from fastembed import TextEmbedding
 
         return TextEmbedding(
@@ -69,7 +98,7 @@ class FastEmbedEmbeddingFunction:
             # FastEmbed's own default is a temporary folder
             cache_dir=os.environ.get("FASTEMBED_CACHE_PATH")
             or str(get_cache_dir() / "models"),
-            providers=self._providers,
+            providers=providers,
             threads=self._threads,
         )
 
