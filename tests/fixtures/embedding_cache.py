@@ -28,7 +28,7 @@ class CachedEmbeddingFunction:
     """Embedding function that serves vectors from a file-based cache.
 
     On a miss it computes the vector with a single lazily created
-    ``FastEmbedEmbeddingFunction()`` instance (reused for every miss) and logs the
+    ``FastEmbedEmbeddingFunction`` instance (reused for every miss) and logs the
     miss to the directory named by the ``SEAGOAT_EMBEDDING_CACHE_LOG``
     environment variable, so a later run with ``--update-embedding-cache``
     can persist it.
@@ -55,7 +55,9 @@ class CachedEmbeddingFunction:
 
     def _get_model(self) -> Callable[[list[str]], np.ndarray | list[np.ndarray]]:
         if self._model is None:
-            self._model = FastEmbedEmbeddingFunction()
+            # The normal model: with the compressed one, a text's vector also
+            # depends a little on the other texts in the same call
+            self._model = FastEmbedEmbeddingFunction(providers=["CPUExecutionProvider"])
         return self._model
 
     @staticmethod

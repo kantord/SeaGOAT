@@ -35,6 +35,15 @@ _EMBEDDERS: dict[tuple, "Embedder"] = {}  # (embedding_resource_key, role) -> em
 INDEXING_THREADS = max(1, (os.cpu_count() or 2) // 2)
 
 
+_DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+# The same model with 8-bit numbers, published by its authors: faster on a CPU
+# and a quarter of the size. Despite its name, this file is the same as the one
+# for x86 processors. GPUs can't run most of it, so they use the normal model.
+_COMPRESSED_MODEL = "seagoat/all-MiniLM-L6-v2-int8"
+_COMPRESSED_MODEL_FILE = "onnx/model_qint8_arm64.onnx"
+_COMPRESSED_MODEL_LOCK = threading.Lock()
+
+
 class EmbeddingError(RuntimeError):
     """Raised when the configured embedding function itself fails.
 
@@ -43,16 +52,36 @@ class EmbeddingError(RuntimeError):
     """
 
 
+def _register_compressed_model() -> None:
+    """Tell FastEmbed about the compressed model, which is not on its own list."""
+    from fastembed import TextEmbedding
+    from fastembed.common.model_description import ModelSource, PoolingType
+
+    with _COMPRESSED_MODEL_LOCK:
+        known_models = TextEmbedding.list_supported_models()
+        if any(model["model"] == _COMPRESSED_MODEL for model in known_models):
+            return
+        TextEmbedding.add_custom_model(
+            _COMPRESSED_MODEL,
+            pooling=PoolingType.MEAN,
+            normalization=True,
+            sources=ModelSource(hf=_DEFAULT_MODEL),
+            dim=384,
+            model_file=_COMPRESSED_MODEL_FILE,
+        )
+
+
 class FastEmbedEmbeddingFunction:
     """A model that FastEmbed downloads once and runs on this computer.
 
     Unless ``providers`` says otherwise, it runs on an NVIDIA GPU if the installed
-    ONNX Runtime supports one and it works, and on the CPU if not.
+    ONNX Runtime supports one and it works, and on the CPU if not. The default
+    model is compressed on the CPU, unless ``providers`` is set.
     """
 
     def __init__(
         self,
-        model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
+        model_name: str = _DEFAULT_MODEL,
         providers: list[str] | None = None,
         threads: int | None = None,
     ) -> None:
@@ -61,6 +90,8 @@ class FastEmbedEmbeddingFunction:
         self._threads = threads
 
     def index_identity(self) -> str:
+        # Also for the compressed model: its vectors are close enough to compare
+        # with the normal one's, so a GPU that breaks does not change the index
         return f"fastembed:{self._model_name}"
 
     @cached_property
@@ -82,19 +113,32 @@ class FastEmbedEmbeddingFunction:
                     "The GPU could not run the embedding model, using the CPU instead.",
                     exc_info=True,
                 )
-                model = self._load_model(["CPUExecutionProvider"])
+                model = self._load_cpu_model()
         if model is None:
-            model = self._load_model(self._providers)
+            model = (
+                self._load_cpu_model()
+                if self._providers is None
+                else self._load_model(self._providers)
+            )
         logger.info(
             "The embedding model runs with %s.", model.model.model.get_providers()[0]
         )
         return model
 
-    def _load_model(self, providers: list[str] | None) -> Any:
+    def _load_cpu_model(self) -> Any:
+        model_name = self._model_name
+        if model_name == _DEFAULT_MODEL:
+            _register_compressed_model()
+            model_name = _COMPRESSED_MODEL
+        return self._load_model(["CPUExecutionProvider"], model_name)
+
+    def _load_model(
+        self, providers: list[str] | None, model_name: str | None = None
+    ) -> Any:
         from fastembed import TextEmbedding
 
         return TextEmbedding(
-            self._model_name,
+            model_name or self._model_name,
             # FastEmbed's own default is a temporary folder
             cache_dir=os.environ.get("FASTEMBED_CACHE_PATH")
             or str(get_cache_dir() / "models"),
