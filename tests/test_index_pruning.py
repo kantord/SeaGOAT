@@ -1,7 +1,7 @@
-"""Focused regression tests for stage H: plan/index/prune against real Chroma.
+"""Focused regression tests for stage H: plan/index/prune against real the index.
 
 These tests are independent of the legacy acceptance suite and exercise the
-corrected implementation directly (Engine + real local Chroma with a
+corrected implementation directly (Engine + real local index with a
 deterministic fake embedding function). The queue tests drive TaskQueue
 manually with an explicit context and a fake ``task_queue.time`` clock
 (SimpleNamespace with both time and monotonic), so no real worker thread,
@@ -17,18 +17,22 @@ from unittest.mock import patch
 import pytest
 
 from seagoat.cache import Cache
+from seagoat.embeddings import Embedder
 from seagoat.engine import Engine
 from seagoat.gitfile import GitFile
 from seagoat.queue import task_queue
 from seagoat.queue.base_queue import HIGH_PRIORITY, Task, TaskFailed
 from seagoat.queue.task_queue import TaskQueue
 from seagoat.repository import Repository
-from seagoat.sources import chroma
+from seagoat.sources import vectors
+from seagoat.vector_store import VectorStore
 from tests.fixtures.scheduling import attach_lane
-from tests.test_chroma_batches import (
-    _chunk,
-    _DeterministicEmbeddingFunction,
-    _open_collection,
+from tests.fixtures.vector_index import (
+    DeterministicEmbeddingFunction,
+    delete_stored,
+    make_chunk,
+    stored_chunks,
+    stored_ids,
 )
 
 # ---------------------------------------------------------------------------
@@ -37,8 +41,8 @@ from tests.test_chroma_batches import (
 
 
 def _make_engine(repo_path, embedding_function=None):
-    ef = embedding_function or _DeterministicEmbeddingFunction()
-    with patch.object(chroma, "_get_embedding_function", return_value=ef):
+    ef = embedding_function or DeterministicEmbeddingFunction()
+    with patch.object(vectors, "get_embedder", return_value=Embedder(ef)):
         engine = Engine(repo_path)
     return engine, ef
 
@@ -47,7 +51,7 @@ def _index_all(engine):
     """Plan and embed everything in one Engine, through the public API."""
     pending = engine.plan_indexing()
     assert pending, "expected pending chunks in a fresh repository"
-    batch_size = engine.config["server"]["chroma"]["batchSize"]
+    batch_size = engine.config["server"]["vectorSearch"]["batchSize"]
     for start in range(0, len(pending), batch_size):
         engine.process_batch(pending[start : start + batch_size])
     stats = engine.get_indexing_stats()
@@ -59,13 +63,12 @@ def _index_all(engine):
 
 
 def _plant_rows(repo_path, count, embedding_function, prefix="ghost"):
-    """Directly insert foreign rows into the same persistent collection."""
-    with patch.object(
-        chroma, "_get_embedding_function", return_value=embedding_function
-    ):
-        sources = chroma.initialize(Repository(repo_path))
+    """Directly insert foreign rows into the same stored index."""
+    embedder = Embedder(embedding_function)
+    with patch.object(vectors, "get_embedder", return_value=embedder):
+        sources = vectors.initialize(Repository(repo_path))
     chunks = [
-        _chunk(
+        make_chunk(
             f"{prefix}-{idx}",
             f"orphan row number {idx} with plenty of words to embed",
             path=f"orphan-{prefix}-{idx}.txt",
@@ -75,19 +78,8 @@ def _plant_rows(repo_path, count, embedding_function, prefix="ghost"):
     sources["cache_batch"](chunks)
 
 
-def _collection_ids(repo_path):
-    return set(_open_collection(repo_path).get(include=[])["ids"])
-
-
 def _current_row_paths(repo_path):
-    rows = _open_collection(repo_path).get(include=["metadatas"])["metadatas"]
-    assert rows is not None
-    paths: set[str] = set()
-    for row in rows:
-        path = row["path"]
-        assert isinstance(path, str)
-        paths.add(path)
-    return paths
+    return {chunk.path for chunk in stored_chunks(repo_path).values()}
 
 
 def _commit_change(repo, path, content, message):
@@ -118,31 +110,31 @@ def _drive_next(queue, context):
 
 
 # ---------------------------------------------------------------------------
-# (1) restart / legacy cache never overrides Chroma existence
+# (1) restart / legacy cache never overrides the index existence
 # ---------------------------------------------------------------------------
 
 
-def test_restart_legacy_cache_never_overrides_actual_chroma(repo):
+def test_restart_legacy_cache_never_overrides_the_actual_index(repo):
     engine, ef = _make_engine(repo.working_dir)
     _index_all(engine)
 
-    current_ids = _collection_ids(repo.working_dir)
+    current_ids = stored_ids(repo.working_dir)
     assert current_ids
     regularly_present = sorted(current_ids)[1]
-    missing_from_chroma = min(current_ids)
+    missing_from_index = min(current_ids)
 
-    # A row that vanished from Chroma (e.g. manual wipe) but whose file is
+    # A row that vanished from the index (e.g. manual wipe) but whose file is
     # still in the repo, plus an obsolete foreign row still in the store.
-    _open_collection(repo.working_dir).delete(ids=[missing_from_chroma])
+    delete_stored(repo.working_dir, missing_from_index)
     _plant_rows(repo.working_dir, 1, ef, "ghost")
 
     # Legacy per-batch cache marks claiming the opposite of durable truth:
-    # "already analyzed" for the row missing from Chroma, and "not yet
+    # "already analyzed" for the row missing from the index, and "not yet
     # analyzed" for a row that is really present.
     legacy_cache = Cache("cache", Path(repo.working_dir), dict(engine.cache.data))
     legacy_cache.data.update(
         {
-            "chunks_already_analyzed": {missing_from_chroma},
+            "chunks_already_analyzed": {missing_from_index},
             "chunks_not_yet_analyzed": {regularly_present},
         }
     )
@@ -154,10 +146,10 @@ def test_restart_legacy_cache_never_overrides_actual_chroma(repo):
     assert "chunks_not_yet_analyzed" not in restarted.cache.data
 
     plan = restarted.plan_indexing()
-    # Only the row truly absent from Chroma is pending: the legacy analyzed
+    # Only the row truly absent from the index is pending: the legacy analyzed
     # mark must NOT hide it and the legacy unanalyzed mark must NOT re-plan a
     # chunk that is really present.
-    assert [chunk.chunk_id for chunk in plan] == [missing_from_chroma]
+    assert [chunk.chunk_id for chunk in plan] == [missing_from_index]
 
     stats = restarted.get_indexing_stats()
     assert stats["pending"] == 1
@@ -177,7 +169,7 @@ def test_restart_legacy_cache_never_overrides_actual_chroma(repo):
     # Pruning now removes exactly the obsolete row, keeping every current row.
     assert restarted.pending_prune_count() == 1
     assert restarted.prune_stale() == 1
-    assert _collection_ids(repo.working_dir) == current_ids
+    assert stored_ids(repo.working_dir) == current_ids
     assert restarted.pending_prune_count() == 0
     stats = restarted.get_indexing_stats()
     assert stats["pending"] == 0
@@ -192,7 +184,7 @@ def test_restart_legacy_cache_never_overrides_actual_chroma(repo):
 def test_replan_after_edit_delete_rename_prunes_only_stale_rows(repo):
     engine, _ef = _make_engine(repo.working_dir)
     _index_all(engine)
-    before_ids = _collection_ids(repo.working_dir)
+    before_ids = stored_ids(repo.working_dir)
     assert before_ids
 
     renamed_source = (Path(repo.working_dir) / "file4.js").read_text()
@@ -212,7 +204,7 @@ def test_replan_after_edit_delete_rename_prunes_only_stale_rows(repo):
     pending = replanned.plan_indexing()
     assert pending  # new/edited content needs embedding
 
-    batch_size = replanned.config["server"]["chroma"]["batchSize"]
+    batch_size = replanned.config["server"]["vectorSearch"]["batchSize"]
     for start in range(0, len(pending), batch_size):
         replanned.process_batch(pending[start : start + batch_size])
 
@@ -225,7 +217,7 @@ def test_replan_after_edit_delete_rename_prunes_only_stale_rows(repo):
         pruned += replanned.prune_stale()
     assert pruned == stale_count  # every stale row pruned exactly once
 
-    store_ids = _collection_ids(repo.working_dir)
+    store_ids = stored_ids(repo.working_dir)
     # Current rows survive: no row still refers to a removed file, and the
     # store count exactly reconciles old rows, pruned stale rows and new rows.
     assert _current_row_paths(repo.working_dir).isdisjoint({"file4.js", "file4.md"})
@@ -246,12 +238,12 @@ def test_replan_after_edit_delete_rename_prunes_only_stale_rows(repo):
 
 
 def test_valid_empty_plan_never_deletes_rows(repo):
-    # Unborn repository: no HEAD commit at all, yet Chroma may still hold rows
+    # Unborn repository: no HEAD commit at all, yet the index may still hold rows
     # from an earlier incarnation. A valid empty plan must not delete them.
     engine, ef = _make_engine(repo.working_dir)
     _index_all(engine)
     _plant_rows(repo.working_dir, 2, ef, "ghost")
-    before = _collection_ids(repo.working_dir)
+    before = stored_ids(repo.working_dir)
 
     subprocess.run(
         ["git", "-C", repo.working_dir, "update-ref", "-d", "HEAD"],
@@ -266,7 +258,7 @@ def test_valid_empty_plan_never_deletes_rows(repo):
     assert unborn.pending_prune_count() == 0
     assert unborn.prune_stale() == 0
     # No deletion happened: every stored row (including orphans) survived.
-    assert _collection_ids(repo.working_dir) == before
+    assert stored_ids(repo.working_dir) == before
 
 
 def _sabotage_head_moves_during_materialization(engine):
@@ -291,21 +283,21 @@ def _sabotage_git_scan_failure(engine):
     return lambda: setattr(engine.repository, "_get_working_tree_files", original)
 
 
-def _sabotage_chroma_lookup_failure(engine):
+def _sabotage_index_lookup_failure(engine):
     original = engine._query_indexed_ids
 
     def failing_lookup(ids):
-        raise RuntimeError("chroma indexed_ids lookup failed")
+        raise RuntimeError("index indexed_ids lookup failed")
 
     engine._query_indexed_ids = failing_lookup
     return lambda: setattr(engine, "_query_indexed_ids", original)
 
 
-def _sabotage_chroma_all_ids_failure(engine):
+def _sabotage_index_all_ids_failure(engine):
     original = engine._all_indexed_ids
 
     def failing_enumeration():
-        raise RuntimeError("chroma all_ids enumeration failed")
+        raise RuntimeError("index all_ids enumeration failed")
 
     engine._all_indexed_ids = failing_enumeration
     return lambda: setattr(engine, "_all_indexed_ids", original)
@@ -316,8 +308,8 @@ def _sabotage_chroma_all_ids_failure(engine):
     [
         _sabotage_head_moves_during_materialization,
         _sabotage_git_scan_failure,
-        _sabotage_chroma_lookup_failure,
-        _sabotage_chroma_all_ids_failure,
+        _sabotage_index_lookup_failure,
+        _sabotage_index_all_ids_failure,
     ],
 )
 def test_failed_new_plan_revokes_prior_prune_authorization(repo, sabotage):
@@ -339,53 +331,35 @@ def test_failed_new_plan_revokes_prior_prune_authorization(repo, sabotage):
     assert engine.prune_stale() == 0  # and cannot be deleted anymore
 
     # The ghost row was never deleted by any of the failed plans.
-    assert ghost_id in _collection_ids(repo.working_dir)
+    assert ghost_id in stored_ids(repo.working_dir)
     assert engine.get_indexing_stats()["pending"] == 0
 
 
 # ---------------------------------------------------------------------------
-# (4) multi-page enumeration/deletion beyond 1000 rows
+# (4) multi-page deletion beyond 1000 rows
 # ---------------------------------------------------------------------------
 
 
-def test_multi_page_enumeration_and_prune_drains_all_pages(repo):
-    from chromadb.api.models.Collection import Collection
-
+def test_prune_drains_all_pages(repo):
     engine, ef = _make_engine(repo.working_dir)
     _index_all(engine)
-    current_ids = _collection_ids(repo.working_dir)
+    current_ids = stored_ids(repo.working_dir)
     _plant_rows(repo.working_dir, 2500, ef, "paged")
-    stale_start = _collection_ids(repo.working_dir) - current_ids
+    stale_start = stored_ids(repo.working_dir) - current_ids
     assert len(stale_start) == 2500
 
-    replanned, _ = _make_engine(repo.working_dir)
+    delete_calls = []
+    real_delete = VectorStore.delete
 
-    get_calls, delete_calls = [], []
-    real_get = Collection.get
-    real_delete = Collection.delete
-
-    def spy_get(self, *args, **kwargs):
-        if "limit" in kwargs:
-            get_calls.append(kwargs["limit"])
-        if "ids" in kwargs:
-            get_calls.append(len(kwargs["ids"]))
-        return real_get(self, *args, **kwargs)
-
-    def spy_delete(self, *args, **kwargs):
-        ids = kwargs.get("ids", args[0] if args else [])
+    def spy_delete(self, ids):
         delete_calls.append(list(ids))
-        return real_delete(self, *args, **kwargs)
+        return real_delete(self, ids)
 
-    with (
-        patch.object(Collection, "get", spy_get),
-        patch.object(Collection, "delete", spy_delete),
-    ):
-        # Planning enumerates every stored row in bounded API pages, with no
-        # skipped rows: all 2500 stale IDs are known even before deletions.
+    with patch.object(VectorStore, "delete", spy_delete):
+        # No skipped rows: all 2500 stale IDs are known before any deletion
+        replanned, _ = _make_engine(repo.working_dir)
         assert replanned.plan_indexing() == []
         assert replanned.pending_prune_count() == 2500
-        assert len(get_calls) >= 2  # full, multi-page enumeration happened
-        assert all(0 < page <= 1000 for page in get_calls)
 
         deleted = 0
         while replanned.pending_prune_count():
@@ -396,14 +370,14 @@ def test_multi_page_enumeration_and_prune_drains_all_pages(repo):
     assert {
         cid for page in delete_calls for cid in page
     } == stale_start  # no skipped and no extra rows
-    assert _collection_ids(repo.working_dir) == current_ids
+    assert stored_ids(repo.working_dir) == current_ids
 
     # Direct synchronous analyze_codebase drains ALL pages too.
     _plant_rows(repo.working_dir, 2500, ef, "paged2")
     drained, _ = _make_engine(repo.working_dir)
     assert drained.analyze_codebase() == []
     assert drained.pending_prune_count() == 0
-    assert _collection_ids(repo.working_dir) == current_ids
+    assert stored_ids(repo.working_dir) == current_ids
 
 
 # ---------------------------------------------------------------------------
@@ -464,7 +438,7 @@ def test_queued_prune_tasks_permit_priority_zero_query_and_stats(repo):
         # All six bounded pages (60 rows / PRUNE_BATCH_SIZE 10) ran to the end.
         assert seen_prunes == 6
         assert engine.pending_prune_count() == 0
-        assert _collection_ids(repo.working_dir) == set(engine._current_ids)
+        assert stored_ids(repo.working_dir) == set(engine._current_ids)
 
 
 # ---------------------------------------------------------------------------
@@ -485,7 +459,7 @@ def test_failed_deletion_keeps_candidates_backs_off_and_retries(repo):
     def flaky_delete(ids):
         delete_calls.append(list(ids))
         if len(delete_calls) == 1:
-            raise RuntimeError("chroma delete exploded")
+            raise RuntimeError("index delete exploded")
         return real_delete(ids)
 
     engine._delete_indexed_ids = flaky_delete
@@ -497,7 +471,7 @@ def test_failed_deletion_keeps_candidates_backs_off_and_retries(repo):
         _drive_next(queue, context)  # prune fails
         assert len(delete_calls) == 1
         # Failure keeps every candidate, pauses with a monotonic deadline, and
-        # does not poison the quarantine or touch Chroma again.
+        # does not poison the quarantine or touch the index again.
         assert engine.pending_prune_count() == 60
         assert context["paused"] is True
         assert context["pause_reason"] == "storage"
@@ -526,7 +500,7 @@ def test_failed_deletion_keeps_candidates_backs_off_and_retries(repo):
         assert len(delete_calls) == 2
         assert delete_calls[1] == delete_calls[0]  # same candidates retried
         assert engine.pending_prune_count() == 0
-        assert _collection_ids(repo.working_dir) == set(engine._current_ids)
+        assert stored_ids(repo.working_dir) == set(engine._current_ids)
         assert context["failed_chunks"] == set()
 
 
@@ -559,4 +533,4 @@ def test_head_commit_during_chunk_materialization_revokes_pruning(repo):
     assert moved
     assert engine.pending_prune_count() == 0
     assert engine.prune_stale() == 0
-    assert "ghost-0" in _collection_ids(repo.working_dir)
+    assert "ghost-0" in stored_ids(repo.working_dir)

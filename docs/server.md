@@ -69,6 +69,39 @@ repository. Old and new servers share the same cache folders. Note that a
 `server.port` in a repository's `.seagoat.yml` is now ignored with a
 warning, because the port is global-only.
 
+### Vector search changes in 2.0
+
+SeaGOAT no longer uses ChromaDB. The first start of 2.0 downloads the embedding
+model again (about 90 MB) and indexes every repository again, which can take
+hours for a big one. You can already search while that runs, but the results
+are less complete.
+
+* **Configuration**: rename `server.chroma` to `server.vectorSearch`. The old
+  name still works, with a warning.
+* **Embedding functions**: `DefaultEmbeddingFunction` and
+  `OllamaEmbeddingFunction` are built in, and the new
+  `FastEmbedEmbeddingFunction` runs any text model that FastEmbed supports. It
+  replaces `ONNXMiniLM_L6_V2`: use its `providers` argument instead of
+  `preferred_providers`. To keep using another function from ChromaDB, install
+  `chromadb` next to SeaGOAT and put `chromadb.utils.embedding_functions:` in
+  front of its name.
+* **Custom embedding classes** (`module.path:ClassName`, including ChromaDB's)
+  are deprecated. They still work in 2.x, with a warning. Use
+  `FastEmbedEmbeddingFunction` or `OllamaEmbeddingFunction` with the model you
+  want instead.
+* **Ollama**: the default model is now `all-minilm:l6-v2`, from Ollama's own
+  library, instead of Chroma's copy of it. If you don't set `model_name`, run
+  `ollama pull all-minilm:l6-v2` before you start SeaGOAT.
+* **`maxVectorDistance`**: every model now uses the scale that the default
+  model already had, from 0 (same meaning) to 4 (opposite). If you set it for
+  `ONNXMiniLM_L6_V2` or Ollama, double your value.
+* **`server-info`**: `cacheLocation.chroma` is now `cacheLocation.vectors`.
+* **Disk space**: each model and index format has its own `vectors-*.sqlite3`
+  file in the cache folder that `server-info` shows, and files that are no
+  longer used stay there. You can delete those, and what ChromaDB left behind:
+  `chroma.sqlite3` and the folders next to it, and `~/.cache/chroma` if no
+  other program uses ChromaDB.
+
 ## Developing with SeaGOAT-server
 
 SeaGOAT-server not only serves as a backend for the SeaGOAT command-line tool
@@ -98,7 +131,7 @@ You will receive a response similar to this:
     "servers": {
         "/path/to/repository/1": {
             "cacheLocation": {
-              "chroma": "/home/myuser/.cache/seagoat/bfe8133b9e871ea1c8498a0"
+              "vectors": "/home/myuser/.cache/seagoat/bfe8133b9e871ea1c8498a0"
             },
             "isRunning": true,
             "host": "127.0.0.1",
@@ -107,7 +140,7 @@ You will receive a response similar to this:
         },
         "/path/to/repository/2": {
             "cacheLocation": {
-              "chroma": "/home/myuser/.cache/seagoat/fbee39c83bd47a75e2f839"
+              "vectors": "/home/myuser/.cache/seagoat/fbee39c83bd47a75e2f839"
             },
             "isRunning": true,
             "host": "127.0.0.1",

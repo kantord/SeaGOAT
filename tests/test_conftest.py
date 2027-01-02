@@ -124,17 +124,17 @@ def test_realistic_engine_uses_cached_embedding_function(realistic_engine):
     run_around_tests fixture writes the baseline global config. If the
     fixture does not write the baseline itself before building its Engine,
     the engine (when it is the first test of the session) keeps the real
-    ONNX DefaultEmbeddingFunction for the whole session, and snapshot tests
+    ONNX embedding function for the whole session, and snapshot tests
     and ranking-noise tests see different embeddings depending on test order.
     """
-    from seagoat.sources import chroma
+    from seagoat import embeddings
     from tests.fixtures.embedding_cache import CachedEmbeddingFunction
 
     index_key = (
-        chroma.embedding_resource_key(realistic_engine.config),
-        chroma._INDEX_ROLE,
+        embeddings.embedding_resource_key(realistic_engine.config),
+        embeddings.INDEX_ROLE,
     )
-    embedding_function = chroma._EMBEDDING_FUNCTIONS[index_key]
+    embedding_function = embeddings._EMBEDDERS[index_key]._function
 
-    assert not isinstance(embedding_function, chroma._DefaultEmbeddingFunction)
+    assert not isinstance(embedding_function, embeddings.FastEmbedEmbeddingFunction)
     assert isinstance(embedding_function, CachedEmbeddingFunction)

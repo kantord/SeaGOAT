@@ -537,8 +537,8 @@ def _server_info():
             formatted_servers_info[repo_path] = {
                 "repoPath": repo_path,
                 "cacheLocation": {
-                    "chroma": str(
-                        Cache("chroma", Path(repo_path), {}).get_cache_folder(),
+                    "vectors": str(
+                        Cache("vectors", Path(repo_path), {}).get_cache_folder(),
                     ),
                     "ripgrep": str(
                         Cache("ripgrep", Path(repo_path), {}).get_cache_folder(),

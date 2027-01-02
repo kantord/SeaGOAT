@@ -21,7 +21,7 @@ files define a value, the local value takes precedence.
 Project configuration files come with the repository, so SeaGOAT does not
 trust them with settings that decide where your code or credentials are sent
 or who can reach them. `generative`, `server.host`, `server.port`,
-`client.host` and `server.chroma.embeddingFunction` are only read from the
+`client.host` and `server.vectorSearch.embeddingFunction` are only read from the
 global configuration file; in a project configuration file they are ignored
 with a warning.
 
@@ -42,8 +42,8 @@ server:
     - "**/locales/*" # Ignore all files inside 'locales' directories
     - "**/*.po"     # Ignore all gettext translation files
 
-  # ChromaDB vector search configuration
-  chroma:
+  # Vector search configuration
+  vectorSearch:
     embeddingFunction:
       name: "DefaultEmbeddingFunction"
       arguments: {}
@@ -123,15 +123,35 @@ files ignored by `.gitignore` are already ignored. You probably should not
 need to configure this value. It is only useful if there are some files that
 you wish to keep in git, but you wish to hide from SeaGOAT.
 [Learn more about globs](https://en.wikipedia.org/wiki/Glob_(programming))
-* `chroma`: Configurations for the ChromaDB based features.
+* `vectorSearch`: Configurations for the semantic search. Before SeaGOAT 2.0
+  this section was called `chroma`, which still works with a warning.
   Has the following attributes:
   * `embeddingFunction` (global configuration file only):
-    * `name`: Name of the embedding function to use.
-    See [ChromaDB's docs for more](https://docs.trychroma.com/embeddings)
-    If the name contains a `:`, it is treated as
-    `module.path:ClassName` and imported with Python's `importlib`, so any
-    installed embedding function class can be used.
+    * `name`: Name of the embedding function to use:
+      * `DefaultEmbeddingFunction`: the all-MiniLM-L6-v2 model, run on your
+          computer
+      * `FastEmbedEmbeddingFunction`: any [text embedding model that FastEmbed
+          supports](https://qdrant.github.io/fastembed/examples/Supported_Models/),
+          run on your computer. Takes `model_name` and `providers`, a list of
+          ONNX Runtime execution providers that replaces the automatic choice
+          described in [Using a GPU](#using-a-gpu).
+      * `OllamaEmbeddingFunction`: a model served by Ollama. Takes `url`,
+          `model_name` (default: `all-minilm:l6-v2`) and `timeout` (in seconds).
+          Download the model first, for example with
+          `ollama pull all-minilm:l6-v2`.
+      * `module.path:ClassName` (deprecated): any installed class whose
+          instances take a list of texts and return one vector per text. For example,
+          `chromadb.utils.embedding_functions:OpenAIEmbeddingFunction` if you
+          install `chromadb` next to SeaGOAT.
+          This still works in SeaGOAT 2.x, with a warning, but will be removed
+          in a future major version. Use one of the two functions above with
+          a model of your choice instead. They don't cover hosted models, such
+          as OpenAI's, yet.
     * `arguments`: Arguments to pass to the embedding function.
+
+    Changing the model embeds your code again. Models that run on your computer
+    are downloaded from Hugging Face once, to the `models` folder in SeaGOAT's
+    cache folder or to `FASTEMBED_CACHE_PATH` if you set it.
   * `maxVectorDistance`: Maximum vector distance for results
     (default: 1.5, range: 0.1-10.0)
   * `maxChunksToFetch`: Maximum chunks to fetch from vector database
@@ -139,15 +159,16 @@ you wish to keep in git, but you wish to hide from SeaGOAT.
   * `nResultsMultiplier`: Multiplier for over-fetching results
     (default: 2, range: 1.0-10.0)
 
-  If you wanted to use the `ONNXMiniLM_L6_V2` embedding model with TensorRT:
+  For example, to use another model, and only the CPU:
 
   ```yaml
   server:
-    chroma:
+    vectorSearch:
       embeddingFunction:
-        name: "ONNXMiniLM_L6_V2"
+        name: "FastEmbedEmbeddingFunction"
         arguments:
-          preferred_providers: ["TensorrtExecutionProvider"]
+          model_name: "BAAI/bge-small-en-v1.5"
+          providers: ["CPUExecutionProvider"]
       maxVectorDistance: 1.2
       maxChunksToFetch: 150
       nResultsMultiplier: 2.5
@@ -209,7 +230,7 @@ server:
     maxWorkers: 4         # Use more CPU cores
 
   # Optimize vector search
-  chroma:
+  vectorSearch:
     maxChunksToFetch: 200 # Fetch more results for better recall
     nResultsMultiplier: 3 # Over-fetch more aggressively
 ```
@@ -220,7 +241,7 @@ To improve search result quality at the cost of some performance:
 
 ```yaml
 server:
-  chroma:
+  vectorSearch:
     maxVectorDistance: 2.0    # Accept more distant matches
     maxChunksToFetch: 300     # Fetch more candidates
     nResultsMultiplier: 4     # Over-fetch more results
@@ -244,7 +265,28 @@ server:
   engine:
     maxWorkers: 1         # Single-threaded processing
 
-  chroma:
+  vectorSearch:
     maxChunksToFetch: 50  # Fetch fewer results
     nResultsMultiplier: 1.5
 ```
+
+## Using a GPU
+
+SeaGOAT runs the embedding model on an NVIDIA GPU automatically if the version
+of ONNX Runtime that is installed with it supports one. If the GPU doesn't work,
+it uses the CPU. The server's log says which one it uses, as
+`CUDAExecutionProvider` or `CPUExecutionProvider`.
+
+The normal installation only supports the CPU. `onnxruntime` and
+`onnxruntime-gpu` don't work next to each other, so replace one with the other.
+This downloads more than 1 GB, and needs NVIDIA driver 580 or newer:
+
+```bash
+pipx runpip seagoat uninstall -y onnxruntime onnxruntime-gpu
+pipx runpip seagoat install "onnxruntime-gpu[cuda,cudnn]"
+```
+
+Then restart the server. Updating SeaGOAT brings back the CPU version, so run
+both commands again after an update.
+
+Other GPUs, such as AMD's and Apple's, are not used automatically.

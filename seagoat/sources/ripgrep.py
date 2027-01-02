@@ -250,7 +250,7 @@ def run_ripgrep(cache_input, terms: list[str], max_count: int) -> list[tuple[int
 
 def initialize(repository: Repository):
     config = get_config_values(Path(repository.path))
-    max_vector_distance = config["server"]["chroma"]["maxVectorDistance"]
+    max_vector_distance = config["server"]["vectorSearch"]["maxVectorDistance"]
 
     def build_state(snapshot: RepositorySnapshot) -> RipGrepCache:
         """Build a complete replacement index; the caller publishes it."""
@@ -295,7 +295,7 @@ def initialize(repository: Repository):
                 )
             # A regex word (e.g. "[0-9]{2,10}") never appears literally; count
             # it as one word. This keeps ripgrep results on comparable levels
-            # with chroma results.
+            # with vector results.
             files[relative_path].add_line(
                 line_number, max_vector_distance * 0.8 / max(distinct_words, 1)
             )

@@ -12,8 +12,8 @@ cargo fmt --check
 cargo clippy --all-targets --locked -- -D warnings
 cargo test --locked
 if [[ ${1:-} == --warm ]]; then
-  # The one thing pytest left in the image: the ONNX model that conftest.py downloads
-  uv run python -c 'from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2()(["warm"])'
+  # The one thing pytest left in the image: the embedding model that conftest.py downloads
+  uv run pytest -q --collect-only tests/test_embeddings.py
   exit 0
 fi
 uv run pytest . -q -p no:sugar --timeout=300

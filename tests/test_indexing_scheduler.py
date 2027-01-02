@@ -13,6 +13,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from seagoat.embeddings import EmbeddingError
 from seagoat.engine import RepositoryChanged
 from seagoat.projects import Projects
 from seagoat.queue.base_queue import HIGH_PRIORITY
@@ -24,7 +25,6 @@ from seagoat.queue.indexing_scheduler import (
     ResourceRecovered,
 )
 from seagoat.queue.task_queue import TaskQueue
-from seagoat.sources.chroma import EmbeddingError
 from seagoat.utils.wait import wait_for
 from tests.fixtures.scheduling import FakeClock, drive, manual_scheduler
 from tests.fixtures.sources import mock_sources_context
@@ -609,7 +609,7 @@ def test_prune_never_overlaps_outstanding_writes_and_runs_after_the_last_ack():
     engine = Mock()
     engine.path = "p"
     engine.embedding_resource_key.return_value = "model"
-    engine.config = {"server": {"chroma": {"batchSize": 2}}}
+    engine.config = {"server": {"vectorSearch": {"batchSize": 2}}}
     engine.repository.get_status_hash.return_value = "h"
     chunks = [
         Mock(
@@ -748,7 +748,7 @@ def test_batches_are_self_contained_and_split_without_losing_documents():
 
 
 def test_engine_write_batch_does_not_publish_progress(repo):
-    with mock_sources_context(repo, {}, {}) as (chroma_source, _):
+    with mock_sources_context(repo, {}, {}) as (vector_source, _):
         from seagoat.engine import Engine
 
         engine = Engine(repo.working_dir)
@@ -767,8 +767,8 @@ def test_engine_write_batch_does_not_publish_progress(repo):
 
         engine.write_batch(batch)
 
-        # stored in Chroma, but counters belong to the project's own thread
-        assert chroma_source["indexed_ids"](list(batch.ids)) == set(batch.ids)
+        # stored in the index, but counters belong to the project's own thread
+        assert vector_source["indexed_ids"](list(batch.ids)) == set(batch.ids)
         assert engine.get_indexing_stats()["pending"] == pending
         engine.complete_batch(batch.ids)
         assert engine.get_indexing_stats()["pending"] == 0
@@ -912,7 +912,7 @@ def _prune_queue_and_context():
     engine = Mock()
     engine.path = "p"
     engine.embedding_resource_key.return_value = "model"
-    engine.config = {"server": {"chroma": {"batchSize": 2}}}
+    engine.config = {"server": {"vectorSearch": {"batchSize": 2}}}
     engine.repository.get_status_hash.return_value = "h"
 
     queue = TaskQueue.__new__(TaskQueue)

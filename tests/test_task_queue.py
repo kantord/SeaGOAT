@@ -12,9 +12,9 @@ from queue import PriorityQueue
 from types import SimpleNamespace
 
 import pytest
-from chromadb.config import System
 
 from seagoat import __version__
+from seagoat.embeddings import EmbeddingError
 from seagoat.engine import Engine
 from seagoat.queue.base_queue import HIGH_PRIORITY, MEDIUM_PRIORITY, Task
 from seagoat.queue.indexing_scheduler import IndexBatch, IndexingScheduler
@@ -24,8 +24,8 @@ from seagoat.queue.task_queue import (
     calculate_accuracy,
 )
 from seagoat.repository import Repository
-from seagoat.sources.chroma import EmbeddingError
 from seagoat.utils.wait import wait_for
+from seagoat.vector_store import VectorStore
 from tests.fixtures.scheduling import attach_lane
 from tests.fixtures.sources import mock_sources_context
 
@@ -132,15 +132,15 @@ def test_maintenance_logs_when_all_chunks_are_analyzed(repo, caplog):
 
 
 def test_real_worker_indexes_all_enqueued_chunks(repo, caplog):
-    with mock_sources_context(repo, {}, {}) as (chroma_source, _):
+    with mock_sources_context(repo, {}, {}) as (vector_source, _):
         expected_chunk_ids = _chunk_ids_of(repo)
 
         task_queue = TaskQueue(repo_path=repo.working_dir)
 
-        # Chroma (here the in-memory mock store) is the durable authority;
+        # The index (here the in-memory mock store) is the durable authority;
         # readiness means every expected chunk actually has a stored row.
         def all_chunks_analyzed():
-            return expected_chunk_ids <= chroma_source["indexed_ids"](
+            return expected_chunk_ids <= vector_source["indexed_ids"](
                 list(expected_chunk_ids)
             )
 
@@ -150,7 +150,7 @@ def test_real_worker_indexes_all_enqueued_chunks(repo, caplog):
         finally:
             task_queue.shutdown()
 
-        final_ids = chroma_source["indexed_ids"](list(expected_chunk_ids))
+        final_ids = vector_source["indexed_ids"](list(expected_chunk_ids))
 
     assert final_ids == expected_chunk_ids
     assert any("Processing chunk" in record.message for record in caplog.records)
@@ -161,7 +161,7 @@ def test_query_task_returns_serialized_results(repo):
     with mock_sources_context(
         repo,
         ripgrep_lines={"file1.md": [(1, 0.2)]},
-        chroma_lines={},
+        vector_lines={},
     ):
         task_queue = TaskQueue(repo_path=repo.working_dir)
         try:
@@ -183,7 +183,7 @@ def test_query_task_returns_serialized_results(repo):
 
 
 def test_stats_task_counts_analyzed_and_unanalyzed_chunks(repo):
-    with mock_sources_context(repo, {}, {}) as (chroma_source, _):
+    with mock_sources_context(repo, {}, {}) as (vector_source, _):
         engine = Engine(repo.working_dir)
         chunks = engine.analyze_codebase(minimum_chunks_to_analyze=10_000)
         assert chunks == []
@@ -197,7 +197,7 @@ def test_stats_task_counts_analyzed_and_unanalyzed_chunks(repo):
             for file, _ in engine.repository.top_files()
             for chunk in file.get_chunks()
         )
-        chroma_source["delete_ids"]([pending_chunk.chunk_id])
+        vector_source["delete_ids"]([pending_chunk.chunk_id])
         engine.plan_indexing()
         stats = engine.get_indexing_stats()
         assert stats["pending"] == 1
@@ -228,7 +228,7 @@ def _queue_without_worker(engine):
     queue = TaskQueue.__new__(TaskQueue)
     queue.kwargs = {}
     queue._task_queue = PriorityQueue()
-    engine.config = {"server": {"chroma": {"batchSize": 100}}}
+    engine.config = {"server": {"vectorSearch": {"batchSize": 100}}}
     # Mock engines must report no pending prune work by default, otherwise
     # maintenance would schedule low-priority prune tasks that starve the
     # analyze tasks these tests expect to pick up.
@@ -432,17 +432,17 @@ def test_worker_probes_recovery_on_retry_deadline_and_resumes(repo, mocker):
             raise EmbeddingError("embedding service down")
 
     with mock_sources_context(repo, {}, {}, embedding=flaky_embedding) as (
-        chroma_source,
+        vector_source,
         _,
     ):
         probes = {"n": 0}
-        real_probe = chroma_source["probe_embedding"]
+        real_probe = vector_source["probe_embedding"]
 
         def counting_probe():
             probes["n"] += 1
             real_probe()
 
-        chroma_source["probe_embedding"] = counting_probe
+        vector_source["probe_embedding"] = counting_probe
 
         task_queue = TaskQueue(repo_path=repo.working_dir, scheduler=scheduler)
         try:
@@ -499,7 +499,7 @@ def test_task_queue_maintenance_runs_under_continuous_task_load(repo, mocker):
             task_queue.shutdown()
 
 
-def test_shutdown_releases_the_ripgrep_mapping_and_the_chroma_client(repo, mocker):
+def test_shutdown_releases_the_ripgrep_mapping_and_the_vector_index(repo, mocker):
     engines = []
     original_init = Engine.__init__
 
@@ -508,7 +508,7 @@ def test_shutdown_releases_the_ripgrep_mapping_and_the_chroma_client(repo, mocke
         engines.append(self)
 
     mocker.patch.object(Engine, "__init__", recording_init)
-    stop = mocker.spy(System, "stop")
+    close = mocker.spy(VectorStore, "close")
     scheduler = IndexingScheduler()
     task_queue = TaskQueue(repo_path=repo.working_dir, scheduler=scheduler)
     try:
@@ -522,10 +522,10 @@ def test_shutdown_releases_the_ripgrep_mapping_and_the_chroma_client(repo, mocke
         scheduler.shutdown()
 
     assert snapshot.closed
-    assert stop.call_count == 1
+    assert close.call_count == 1
 
 
-def test_shutdown_keeps_the_chroma_client_of_another_engine_usable(repo):
+def test_shutdown_keeps_the_vector_index_of_another_engine_usable(repo):
     other = Engine(repo.working_dir)
     scheduler = IndexingScheduler()
     task_queue = TaskQueue(repo_path=repo.working_dir, scheduler=scheduler)

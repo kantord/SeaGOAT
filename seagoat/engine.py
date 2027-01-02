@@ -14,11 +14,12 @@ from typing import TypedDict
 from tqdm import tqdm
 
 from seagoat.cache import Cache
+from seagoat.embeddings import embedding_resource_key
 from seagoat.gitfile import GitFile
 from seagoat.repository import Repository
 from seagoat.result import get_best_score, get_best_vector_score
 from seagoat.snapshot import QuerySnapshot
-from seagoat.sources import chroma, ripgrep
+from seagoat.sources import ripgrep, vectors
 from seagoat.utils.config import get_config_values
 
 
@@ -57,7 +58,7 @@ class Engine:
         )
         self.cache.load()
         # Old cache files carried per-batch chunk ID sets; those are ignored
-        # (Chroma is the durable record now) and stripped so they are never
+        # (the vector index is the durable record now) and stripped so they are never
         # persisted again, without bumping the cache format.
         self.cache.data.pop("chunks_already_analyzed", None)
         self.cache.data.pop("chunks_not_yet_analyzed", None)
@@ -65,11 +66,11 @@ class Engine:
         self.config = get_config_values(Path(path))
         # In-memory (never persisted) snapshot of the last plan: which chunks
         # are current, which are pending and which are known indexed. Stats
-        # stay cheap; Chroma remains the only durable indexing record.
+        # stay cheap; the vector index remains the only durable indexing record.
         self._current_ids: set[str] = set()
         self._pending_ids: set[str] = set()
         self._indexed_ids: set[str] = set()
-        # Stale Chroma row IDs to prune, snapshot at plan time so deletions
+        # Stale index row IDs to prune, snapshot at plan time so deletions
         # never skip rows while earlier pages are removed.
         self._stale_candidates: deque[str] = deque()
         # Repository status pinned when the current plan was built; pruning
@@ -81,7 +82,7 @@ class Engine:
                 ripgrep.initialize(self.repository),
             ],
             "sync": [
-                chroma.initialize(self.repository),
+                vectors.initialize(self.repository),
             ],
         }
 
@@ -199,7 +200,7 @@ class Engine:
                 minimum_chunks_to_analyze, len(chunks_to_process)
             )
 
-        batch_size = self.config["server"]["chroma"]["batchSize"]
+        batch_size = self.config["server"]["vectorSearch"]["batchSize"]
         chunks_to_analyze = chunks_to_process[:minimum_chunks_to_analyze]
         for start in tqdm(
             range(0, len(chunks_to_analyze), batch_size),
@@ -209,7 +210,7 @@ class Engine:
             self.process_batch(batch)
 
         # Direct synchronous callers get the same safe cleanup as the queue:
-        # prune stale Chroma rows against the still-valid completed plan.
+        # prune stale index rows against the still-valid completed plan.
         while self.pending_prune_count():
             self.prune_stale()
 
@@ -218,7 +219,7 @@ class Engine:
     def plan_indexing(self, excluded_ids=frozenset()):
         """Plan pending indexing work without embedding anything.
 
-        Chroma is the authoritative durable record: after a complete
+        The vector index is the authoritative durable record: after a complete
         successful repository scan, current chunks are planned from the real
         vector store. Legacy "analyzed" pickle marks have no effect anymore;
         existing vector presence makes marked-but-missing repair automatic.
@@ -252,11 +253,11 @@ class Engine:
         current_ids = {chunk.chunk_id for chunk in current_chunks}
         indexed_ids = self._query_indexed_ids(current_ids)
 
-        # Enumerate every stored row (bounded pages), then snapshot the stale
+        # Enumerate every stored row, then snapshot the stale
         # candidates in a stable list so deletions never skip rows.
         # An empty current plan never authorizes deletion, including a valid
         # empty/unborn repository. Read failures propagate rather than becoming
-        # a successful empty collection.
+        # a successful empty index.
         stale_candidates = (
             self._all_indexed_ids() - current_ids if current_ids else set()
         )
@@ -295,18 +296,18 @@ class Engine:
                 source["probe_embedding"]()
 
     def process_batch(self, chunks):
-        """The only completion path: embed/upsert a batch into Chroma.
+        """The only completion path: embed/upsert a batch into the vector index.
 
         Completion/statistics only change after a successful upsert; nothing
         (and no per-batch pickle write) happens before storage. Duplicate
         already-indexed tasks are filtered safely. Failed/retained/queued
-        work stays pending. Chroma is the only durable indexing record.
+        work stays pending. The vector index is the only durable indexing record.
         """
         chunks = self.filter_pending(chunks)
         if not chunks:
             return
 
-        self._add_batch_to_collection(chunks)
+        self._add_batch_to_index(chunks)
 
         # Bookkeeping is in-memory only, and only after storage succeeded.
         self.complete_batch({chunk.chunk_id for chunk in chunks})
@@ -323,13 +324,13 @@ class Engine:
 
     def embedding_resource_key(self):
         """Key of the shared embedding resource this project embeds with."""
-        return chroma.embedding_resource_key(self.config)
+        return embedding_resource_key(self.config)
 
     def write_batch(self, batch):
         """Embed and upsert a self-contained batch; touches no project state.
 
         Safe to run on the scheduler thread: it only reads the immutable
-        source table and calls the thread-safe Chroma write path. It must not
+        source table and calls the thread-safe index write path. It must not
         update the indexing counters (see :meth:`complete_batch`).
         """
         for source in self._fetchers["sync"]:
@@ -351,7 +352,7 @@ class Engine:
         }
 
     def filter_pending(self, chunks):
-        """Return only chunks not yet known to be present in Chroma."""
+        """Return only chunks not yet known to be present in the index."""
         return [chunk for chunk in chunks if chunk.chunk_id not in self._indexed_ids]
 
     def discard_pending(self, ids):
@@ -359,11 +360,11 @@ class Engine:
         self._pending_ids.difference_update(ids)
 
     def pending_prune_count(self):
-        """How many stale Chroma rows the current plan wants to delete."""
+        """How many stale index rows the current plan wants to delete."""
         return len(self._stale_candidates)
 
     def prune_stale(self, limit=1000):
-        """Delete up to ``limit`` stale Chroma rows, in bounded pages.
+        """Delete up to ``limit`` stale index rows.
 
         Safe cleanup for direct synchronous callers too. Deletion only runs
         against a still-valid completed plan; any repository change or
@@ -385,7 +386,7 @@ class Engine:
             )
         to_delete = list(islice(self._stale_candidates, limit))
         # Keep candidates until storage succeeds. Retrying a partly successful
-        # deletion is safe because Chroma deletes by ID idempotently.
+        # deletion is safe because the index deletes by ID idempotently.
         self._delete_indexed_ids(to_delete)
         for _ in to_delete:
             self._stale_candidates.popleft()
@@ -398,13 +399,13 @@ class Engine:
                 delete_ids(list(ids))
 
     def _all_indexed_ids(self) -> set[str]:
-        """Enumerate every stored row ID across sync sources (bounded pages)."""
+        """Enumerate every stored row ID across sync sources."""
         all_ids: set[str] = set()
         for source in self._fetchers["sync"]:
             all_ids.update(source["all_ids"]())
         return all_ids
 
-    def _add_batch_to_collection(self, chunks):
+    def _add_batch_to_index(self, chunks):
         for source in chain(*self._fetchers.values()):
             cache_batch = source.get("cache_batch")
             if cache_batch is not None:

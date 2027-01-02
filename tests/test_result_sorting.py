@@ -2,7 +2,7 @@ import pytest
 
 
 @pytest.mark.parametrize(
-    "ripgrep_lines, chroma_lines, expected_paths",
+    "ripgrep_lines, vector_lines, expected_paths",
     [
         pytest.param(
             {
@@ -38,11 +38,11 @@ import pytest
     ],
 )
 def test_sorts_files(
-    create_prepared_seagoat, ripgrep_lines, chroma_lines, expected_paths
+    create_prepared_seagoat, ripgrep_lines, vector_lines, expected_paths
 ):
     my_query = "fake query"
 
-    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, chroma_lines)
+    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, vector_lines)
     results = seagoat.query_sync(my_query)
 
     assert [result.gitfile.path for result in results] == expected_paths
@@ -53,12 +53,12 @@ def test_missing_file_in_one_source(create_prepared_seagoat):
         "file1.md": [(1, 10.0)],
         "file2.md": [(1, 5.0)],
     }
-    chroma_lines = {
+    vector_lines = {
         "file1.md": [(1, 6.0)],
     }
     my_query = "fake query"
 
-    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, chroma_lines)
+    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, vector_lines)
     results = seagoat.query_sync(my_query)
 
     assert [result.gitfile.path for result in results] == ["file2.md", "file1.md"]
@@ -66,10 +66,10 @@ def test_missing_file_in_one_source(create_prepared_seagoat):
 
 def test_no_lines(create_prepared_seagoat):
     ripgrep_lines = {}
-    chroma_lines = {}
+    vector_lines = {}
     my_query = "fake query"
 
-    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, chroma_lines)
+    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, vector_lines)
     results = seagoat.query_sync(my_query)
 
     assert results == []
@@ -85,9 +85,9 @@ def _add_edits(repo, file_name, count):
         repo.tick_fake_date(days=1)
 
 
-def _sorted_paths(create_prepared_seagoat, ripgrep_lines, chroma_lines):
+def _sorted_paths(create_prepared_seagoat, ripgrep_lines, vector_lines):
     my_query = "asdfadsfdfdffdafafdsfadsf"
-    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, chroma_lines)
+    seagoat = create_prepared_seagoat(my_query, ripgrep_lines, vector_lines)
     seagoat.analyze_codebase()
     return [result.gitfile.path for result in seagoat.query_sync(my_query)]
 

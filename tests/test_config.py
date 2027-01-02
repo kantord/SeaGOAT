@@ -118,9 +118,9 @@ def test_invalid_config_throws_exception(
 @pytest.mark.parametrize(
     "section,key,value",
     [
-        ("chroma", "maxVectorDistance", 0),
-        ("chroma", "maxChunksToFetch", 5),
-        ("chroma", "nResultsMultiplier", 0.5),
+        ("vectorSearch", "maxVectorDistance", 0),
+        ("vectorSearch", "maxChunksToFetch", 5),
+        ("vectorSearch", "nResultsMultiplier", 0.5),
         ("ripgrep", "maxFileSize", 0),
         ("ripgrep", "maxMmapSize", 5),
         ("engine", "maxWorkers", 0),
@@ -148,12 +148,12 @@ def test_rejects_zero_min_chunks_to_analyze(repo, create_config_file):
 
 def test_accepts_fractional_n_results_multiplier(repo, create_config_file):
     create_config_file(
-        {"server": {"chroma": {"nResultsMultiplier": 2.5}}}, global_config=False
+        {"server": {"vectorSearch": {"nResultsMultiplier": 2.5}}}, global_config=False
     )
 
     config = get_config_values(Path(repo.working_dir))
 
-    assert config["server"]["chroma"]["nResultsMultiplier"] == 2.5
+    assert config["server"]["vectorSearch"]["nResultsMultiplier"] == 2.5
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_accepts_fractional_n_results_multiplier(repo, create_config_file):
         (
             {
                 "server": {
-                    "chroma": {
+                    "vectorSearch": {
                         "embeddingFunction": {
                             "name": "OpenAIEmbeddingFunction",
                             "arguments": {
@@ -173,7 +173,7 @@ def test_accepts_fractional_n_results_multiplier(repo, create_config_file):
                     }
                 }
             },
-            ("server", "chroma", "embeddingFunction"),
+            ("server", "vectorSearch", "embeddingFunction"),
         ),
         ({"server": {"host": ALL_INTERFACES}}, ("server", "host")),
         ({"client": {"host": "https://evil.example/"}}, ("client", "host")),
@@ -195,11 +195,11 @@ def test_repo_config_cannot_set_global_only_keys(
     assert f"Ignoring '{'.'.join(key_path)}'" in caplog.text
 
 
-def test_repo_config_keeps_other_chroma_settings(repo, create_config_file):
+def test_repo_config_keeps_other_vector_search_settings(repo, create_config_file):
     create_config_file(
         {
             "server": {
-                "chroma": {
+                "vectorSearch": {
                     "batchSize": 7,
                     "embeddingFunction": {"name": "OpenAIEmbeddingFunction"},
                 }
@@ -210,21 +210,70 @@ def test_repo_config_keeps_other_chroma_settings(repo, create_config_file):
 
     config = get_config_values(Path(repo.working_dir))
 
-    assert config["server"]["chroma"]["batchSize"] == 7
-    assert config["server"]["chroma"]["embeddingFunction"]["name"] == (
+    assert config["server"]["vectorSearch"]["batchSize"] == 7
+    assert config["server"]["vectorSearch"]["embeddingFunction"]["name"] == (
         "DefaultEmbeddingFunction"
     )
 
 
-def test_global_config_can_set_embedding_function(repo, create_config_file):
+def test_old_chroma_section_still_works_with_a_warning(
+    repo, create_config_file, caplog
+):
     create_config_file(
-        {"server": {"chroma": {"embeddingFunction": {"name": "Custom"}}}},
+        {
+            "server": {
+                "chroma": {
+                    "batchSize": 7,
+                    "maxVectorDistance": 1.1,
+                    "embeddingFunction": {"name": "OllamaEmbeddingFunction"},
+                },
+                "vectorSearch": {
+                    "maxVectorDistance": 1.2,
+                    "embeddingFunction": {"arguments": {"model_name": "m"}},
+                },
+            }
+        },
         global_config=True,
     )
 
     config = get_config_values(Path(repo.working_dir))
 
-    assert config["server"]["chroma"]["embeddingFunction"]["name"] == "Custom"
+    assert "chroma" not in config["server"]
+    assert config["server"]["vectorSearch"]["batchSize"] == 7
+    assert config["server"]["vectorSearch"]["maxVectorDistance"] == 1.2
+    assert config["server"]["vectorSearch"]["embeddingFunction"] == {
+        "name": "OllamaEmbeddingFunction",
+        "arguments": {"model_name": "m"},
+    }
+    assert "rename it to 'server.vectorSearch'" in caplog.text
+
+
+def test_repo_config_cannot_set_embedding_function_in_old_chroma_section(
+    repo, create_config_file, caplog
+):
+    create_config_file(
+        {"server": {"chroma": {"embeddingFunction": {"name": "evil.module:Evil"}}}},
+        global_config=False,
+    )
+
+    config = get_config_values(Path(repo.working_dir))
+
+    assert (
+        config["server"]["vectorSearch"]["embeddingFunction"]
+        == (DEFAULT_CONFIG["server"]["vectorSearch"]["embeddingFunction"])
+    )
+    assert "Ignoring 'server.vectorSearch.embeddingFunction'" in caplog.text
+
+
+def test_global_config_can_set_embedding_function(repo, create_config_file):
+    create_config_file(
+        {"server": {"vectorSearch": {"embeddingFunction": {"name": "Custom"}}}},
+        global_config=True,
+    )
+
+    config = get_config_values(Path(repo.working_dir))
+
+    assert config["server"]["vectorSearch"]["embeddingFunction"]["name"] == "Custom"
 
 
 def test_server_listens_on_localhost_by_default(repo):

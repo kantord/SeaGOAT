@@ -501,7 +501,7 @@ def test_query_codebase_no_results(
     # The closest line in the mock repo is about 1.46 away from this query,
     # under the default cutoff of 1.5, so use a stricter cutoff
     create_config_file(
-        {"server": {"chroma": {"maxVectorDistance": 1.0}}}, global_config=True
+        {"server": {"vectorSearch": {"maxVectorDistance": 1.0}}}, global_config=True
     )
     query_text = "a_string_we_are_sure_does_not_exist_in_any_file_12345"
 
@@ -540,8 +540,10 @@ def test_servers_info_includes_version_and_server_details(runner, repo):
         assert server["host"] in server["address"]
         assert server["isRunning"] in {False, True}
         assert server["repoPath"] == repo_path
-        assert os.path.isdir(server["cacheLocation"]["chroma"])
-        parent_folder_of_repo_cache = os.path.dirname(server["cacheLocation"]["chroma"])
+        assert os.path.isdir(server["cacheLocation"]["vectors"])
+        parent_folder_of_repo_cache = os.path.dirname(
+            server["cacheLocation"]["vectors"]
+        )
         assert parent_folder_of_repo_cache == servers_data["globalCache"]
 
     assert len(servers_data["servers"]) >= 1

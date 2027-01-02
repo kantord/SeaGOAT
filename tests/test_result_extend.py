@@ -40,7 +40,7 @@ def test_extend_keeps_better_line_and_unions_types():
 
     a.extend(b)
 
-    # the better chroma line must not be replaced by the ripgrep line
+    # the better vector line must not be replaced by the ripgrep line
     assert a.lines[5].vector_distance == 0.3
     # lines unique to the other result must still be added
     assert a.lines[7].vector_distance == 1.2
@@ -91,7 +91,7 @@ def test_extend_is_commutative_for_distances(a_data, b_data):
 
 
 def test_context_line_merged_with_a_match_keeps_the_match_distance(repo):
-    # chroma: a.py line 10 (0.3) with line 11 as context below; ripgrep: a.py
+    # vectors: a.py line 10 (0.3) with line 11 as context below; ripgrep: a.py
     # line 11 (0.4); b.py has the best match (0.05). Merging line 11 must keep
     # ripgrep's 0.4, not the context placeholder 0.0, so a.py cannot jump
     # ahead of b.py just because context was requested.

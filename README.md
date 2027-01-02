@@ -196,9 +196,9 @@ SeaGOAT does not rely on 3rd party APIs or any remote APIs and executes all
 functionality locally using the SeaGOAT server that you are able to run on
 your own machine.
 
-Instead of relying on APIs or "connecting to ChatGPT", it uses the vector
-database called ChromaDB, with a local vector embedding engine and
-telemetry disabled by default.
+Instead of relying on APIs or "connecting to ChatGPT", it runs a small
+embedding model on your computer and stores the resulting vectors in a local
+SQLite file. The model is downloaded once, the first time it is needed.
 
 Apart from that, SeaGOAT also uses ripgrep, a regular-expression based code
 search engine in order to provider regular expression/keyword based matches
@@ -227,8 +227,8 @@ mind that SeaGOAT is not a code generator but a code search engine, therefore
 it does not create AI derived work.
 
 That being said, a language model *is* being used to generate vector
-embeddings. At the moment SeaGOAT uses ChromaDB's default model for
-calculating vector embeddings, and I am not aware of this being an ethical
+embeddings. At the moment SeaGOAT uses a model called
+all-MiniLM-L6-v2 for calculating vector embeddings, and I am not aware of this being an ethical
 concern.
 
 ### What programming languages are supported?
